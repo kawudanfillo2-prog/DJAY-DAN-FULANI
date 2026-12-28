@@ -315,7 +315,7 @@ private fun DeckPanel(
                 Spacer(Modifier.weight(1f))
                 TinyControl("SET CUE", state.isReady, accent, onSetCue)
                 TinyControl("CUE GO", state.isReady, accent, onReturnCue)
-                TinyControl(if (state.loopEnabled) "LOOP ON" else "LOOP", state.isReady, accent, onLoop)
+                TinyControl(if (state.loopEnabled) "LOOP ON" else "4S LOOP", state.isReady, accent, onLoop)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("HOT", color = Color.LightGray, fontSize = 7.sp, fontWeight = FontWeight.Bold)
