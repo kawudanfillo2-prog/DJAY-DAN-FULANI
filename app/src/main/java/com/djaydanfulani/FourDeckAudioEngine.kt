@@ -8,6 +8,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.runtime.mutableStateMapOf
+import java.util.concurrent.Executors
 import android.media.audiofx.Equalizer
 import android.media.audiofx.PresetReverb
 
@@ -26,7 +27,11 @@ data class DeckPlaybackState(
     val error: String? = null,
     val pitchPercent: Float = 0f,
     val loopEnabled: Boolean = false,
-    val reverbEnabled: Boolean = false
+    val reverbEnabled: Boolean = false,
+    val bpm: Float = 0f,
+    val isMaster: Boolean = false,
+    val isVideo: Boolean = false,
+    val syncActive: Boolean = false
 )
 
 class FourDeckAudioEngine(context: Context) {
@@ -46,6 +51,8 @@ class FourDeckAudioEngine(context: Context) {
     private val cuePoints = mutableMapOf<String, Long>()
     private val hotCues = mutableMapOf<String, MutableMap<Int, Long>>()
     private val loopRanges = mutableMapOf<String, Pair<Long, Long>>()
+    private val analysisExecutor = Executors.newFixedThreadPool(2)
+    private var masterDeck = "A"
 
     private fun crossfadeGain(deck: String): Float = when (deck) {
         "A", "C" -> if (crossfader > 0f) 1f - crossfader else 1f
@@ -108,7 +115,7 @@ class FourDeckAudioEngine(context: Context) {
         }
     }
 
-    fun load(deck: String, uri: Uri, displayName: String) {
+    fun load(deck: String, uri: Uri, displayName: String, isVideo: Boolean = false) {
         val player = players[deck] ?: return
         cuePoints.remove(deck)
         hotCues.remove(deck)
@@ -134,6 +141,38 @@ class FourDeckAudioEngine(context: Context) {
         player.clearMediaItems()
         player.setMediaItem(MediaItem.fromUri(uri))
         player.prepare()
+        analysisExecutor.execute {
+            val detected = BpmAnalyzer.analyze(appContext, uri)
+            if (detected != null) {
+                update(deck) { it.copy(bpm = detected) }
+            } else {
+                update(deck) { it.copy(error = "BPM could not be detected for this file") }
+            }
+        }
+    }
+
+    fun setMasterDeck(deck: String) {
+        if (deck !in players.keys) return
+        masterDeck = deck
+        states.keys.toList().forEach { key -> update(key) { it.copy(isMaster = key == deck, syncActive = false) } }
+    }
+
+    fun syncToMaster(deck: String) {
+        if (deck == masterDeck) return
+        val targetBpm = states[masterDeck]?.bpm ?: 0f
+        val sourceBpm = states[deck]?.bpm ?: 0f
+        val player = players[deck] ?: return
+        if (targetBpm <= 0f || sourceBpm <= 0f || player.mediaItemCount == 0) {
+            update(deck) { it.copy(error = "Load tracks and wait for BPM analysis before SYNC") }
+            return
+        }
+        val speed = (targetBpm / sourceBpm).coerceIn(0.5f, 2f)
+        player.playbackParameters = PlaybackParameters(speed, 1f)
+        val beatMs = (60000f / targetBpm).toLong().coerceAtLeast(1L)
+        val current = player.currentPosition.coerceAtLeast(0L)
+        val aligned = ((current + beatMs / 2) / beatMs) * beatMs
+        player.seekTo(aligned.coerceAtMost(player.duration.coerceAtLeast(aligned)))
+        update(deck) { it.copy(pitchPercent = (speed - 1f) * 100f, syncActive = true) }
     }
 
     fun togglePlayback(deck: String) {
@@ -263,6 +302,7 @@ class FourDeckAudioEngine(context: Context) {
         equalizers.clear()
         reverbs.values.forEach { runCatching { it.enabled = false; it.release() } }
         reverbs.clear()
+        analysisExecutor.shutdownNow()
         players.values.forEach { it.release() }
     }
 
