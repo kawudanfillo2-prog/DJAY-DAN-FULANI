@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // Main four-deck workstation with central mixer
-                Row(Modifier.fillMaxWidth().weight(3.55f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().weight(3.35f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         DeckPanel("A", Blue, engine.states["A"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "A"; audioPicker.launch(arrayOf("audio/*")) },
@@ -204,7 +204,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // Lower library / monitor / playlist / action strip
-                Row(Modifier.fillMaxWidth().weight(1.25f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().weight(1.48f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Column(Modifier.weight(.78f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).border(1.dp, Blue.copy(.6f), RoundedCornerShape(7.dp)).background(Panel).padding(5.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("My Library", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black)
@@ -212,17 +212,32 @@ class MainActivity : ComponentActivity() {
                             Text(item, color = if (i == 0) Gold else White, fontSize = 9.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).clickable { selectedTab = item.substringAfter("  "); status = "${item.substringAfter("  ")} library selected" }.background(if (i == 0) Color(0xFF064EBD) else Color.Transparent).padding(3.dp))
                         }
                     }
-                    Column(Modifier.weight(1.95f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).border(1.dp, Gold.copy(.55f), RoundedCornerShape(7.dp)).background(Color.Black).padding(4.dp),
+                    Column(Modifier.weight(2.15f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).border(1.dp, Gold.copy(.55f), RoundedCornerShape(7.dp)).background(Color.Black).padding(4.dp),
                         verticalArrangement = Arrangement.SpaceBetween) {
                         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(4.dp)).background(Color(0xFF111B2B)), contentAlignment = Alignment.Center) {
-                            if ((engine.states[selectedDeck]?.isVideo == true) && (engine.states[selectedDeck]?.isReady == true)) {
+                            val monitorState = engine.states[selectedDeck] ?: DeckPlaybackState()
+                            if (monitorState.isVideo && monitorState.isReady) {
                                 AndroidView(factory = { context -> PlayerView(context).apply { player = engine.player(selectedDeck); useController = false } },
                                     update = { it.player = engine.player(selectedDeck) }, modifier = Modifier.fillMaxSize())
+                            } else if (monitorState.artworkBytes != null) {
+                                val monitorArt = remember(monitorState.artworkBytes) {
+                                    runCatching { BitmapFactory.decodeByteArray(monitorState.artworkBytes, 0, monitorState.artworkBytes!!.size) }.getOrNull()
+                                }
+                                if (monitorArt != null) {
+                                    Image(bitmap = monitorArt.asImageBitmap(), contentDescription = "Selected deck artwork",
+                                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .20f)))
+                                } else {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(Icons.Default.GraphicEq, null, tint = Blue, modifier = Modifier.size(30.dp))
+                                        Text("DJAY DAN FULANI • AUDIO MONITOR", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             } else {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Default.GraphicEq, null, tint = Blue, modifier = Modifier.size(26.dp))
+                                    Icon(Icons.Default.GraphicEq, null, tint = Blue, modifier = Modifier.size(30.dp))
                                     Text("VIDEO / MASTER MONITOR", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text("Select VIDEO on Deck A, B, C or D", color = Color.LightGray, fontSize = 8.sp)
+                                    Text("Load video to Deck $selectedDeck or audio for artwork display", color = Color.LightGray, fontSize = 8.sp)
                                 }
                             }
                         }
@@ -286,7 +301,7 @@ private fun DeckPanel(
     Row(modifier.clip(RoundedCornerShape(8.dp)).background(Panel)
         .border(1.dp, accent.copy(alpha = .85f), RoundedCornerShape(8.dp)).padding(5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.width(54.dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color(0xFF111B2B)), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(70.dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color(0xFF111B2B)), contentAlignment = Alignment.Center) {
             if (artwork != null) {
                 Image(bitmap = artwork.asImageBitmap(), contentDescription = "Album artwork for ${state.title}",
                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -307,7 +322,7 @@ private fun DeckPanel(
             }
             Text(state.title, color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(state.artist, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(20.dp)) {
                 val mid = size.height / 2
                 val bars = 64
                 for (i in 0 until bars) {
@@ -346,8 +361,8 @@ private fun DeckPanel(
                 Text(formatTime(duration), color = Color.LightGray, fontSize = 6.sp)
             }
         }
-        Column(Modifier.width(47.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(Modifier.size(43.dp).clip(CircleShape).background(Color(0xFF02050B)).border(2.dp, accent, CircleShape)
+        Column(Modifier.width(76.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Box(Modifier.size(68.dp).clip(CircleShape).background(Color(0xFF02050B)).border(3.dp, accent, CircleShape)
                 .clickable(enabled = state.isReady) { onPlay() }
                 .pointerInput(state.isReady, pos) {
                     detectDragGestures { change, dragAmount ->
@@ -355,7 +370,7 @@ private fun DeckPanel(
                         if (state.isReady) onJog((dragAmount.x * 28f).toLong())
                     }
                 }, contentAlignment = Alignment.Center) {
-                Box(Modifier.size(13.dp).clip(CircleShape).background(accent))
+                Box(Modifier.size(20.dp).clip(CircleShape).background(accent))
             }
             Text("JOG", color = Color.LightGray, fontSize = 7.sp)
         }
