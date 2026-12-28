@@ -8,47 +8,61 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlin.math.abs
 
-private val Navy = Color(0xFF070D1B)
-private val Panel = Color(0xFF101A2B)
+private val Navy = Color(0xFF050914)
+private val Panel = Color(0xFF0B1425)
+private val Panel2 = Color(0xFF101C30)
 private val Gold = Color(0xFFFFC928)
 private val Blue = Color(0xFF168BFF)
 private val Red = Color(0xFFFF304B)
 private val Purple = Color(0xFFB83CFF)
 private val Green = Color(0xFF19D85B)
+private val White = Color(0xFFF5F7FF)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        window.decorView.systemUiVisibility = (
+            android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+            android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        )
         setContent { DJayApp() }
     }
 
     private fun displayName(uri: Uri): String {
-        var name = uri.lastPathSegment ?: "Selected audio"
-        contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (index >= 0 && cursor.moveToFirst()) name = cursor.getString(index) ?: name
+        var name = uri.lastPathSegment ?: "Selected media"
+        contentResolver.query(uri, null, null, null, null)?.use { c ->
+            val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (i >= 0 && c.moveToFirst()) name = c.getString(i) ?: name
         }
         return name
     }
@@ -56,189 +70,284 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun DJayApp() {
         val engine = remember { FourDeckAudioEngine(applicationContext) }
+        val videoPlayer = remember { ExoPlayer.Builder(applicationContext).build() }
         var selectedDeck by remember { mutableStateOf("A") }
         var selectedTab by remember { mutableStateOf("HOME") }
-        var status by remember { mutableStateOf("Choose an audio file for any deck to begin playback.") }
+        var videoName by remember { mutableStateOf("DJAY DAN FULANI • VIDEO MONITOR") }
+        var videoLoaded by remember { mutableStateOf(false) }
+        var master by remember { mutableFloatStateOf(1f) }
+        var cross by remember { mutableFloatStateOf(0f) }
+        var status by remember { mutableStateOf("Load a track into any deck to start mixing.") }
 
-        DisposableEffect(engine) {
-            onDispose { engine.release() }
+        DisposableEffect(engine, videoPlayer) {
+            onDispose { engine.release(); videoPlayer.release() }
+        }
+        LaunchedEffect(engine) {
+            while (true) { engine.refreshPositions(); delay(200) }
         }
 
-        val picker = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenDocument()
-        ) { uri: Uri? ->
+        val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
-                runCatching {
-                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 val name = displayName(uri)
                 engine.load(selectedDeck, uri, name)
-                status = "Loaded $name into Deck $selectedDeck. Press PLAY to hear it."
-            } else {
-                status = "Media selection cancelled."
+                status = "$name loaded into Deck $selectedDeck"
+            }
+        }
+        val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                videoName = displayName(uri)
+                videoPlayer.setMediaItem(MediaItem.fromUri(uri))
+                videoPlayer.prepare()
+                videoPlayer.play()
+                videoLoaded = true
+                status = "Video loaded: $videoName"
             }
         }
 
-        LaunchedEffect(engine) {
-            while (true) {
-                engine.refreshPositions()
-                delay(250)
-            }
-        }
-
-        MaterialTheme(colorScheme = darkColorScheme(
-            primary = Gold, background = Navy, surface = Panel,
-            onPrimary = Color.Black, onBackground = Color.White, onSurface = Color.White
-        )) {
-            Surface(Modifier.fillMaxSize(), color = Navy) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item {
-                        Column(
-                            Modifier.fillMaxWidth()
-                                .border(1.dp, Gold.copy(alpha = .75f), RoundedCornerShape(16.dp))
-                                .background(Panel, RoundedCornerShape(16.dp)).padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text("♛  DJAY DAN FULANI  ♛", color = Gold, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                            Text("MIX  •  PLAY  •  ENJOY", color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text("PROFESSIONAL ANDROID DJ MIXING STUDIO", color = Blue, fontSize = 10.sp)
-                        }
+        MaterialTheme(colorScheme = darkColorScheme(primary = Gold, background = Navy, surface = Panel, onPrimary = Color.Black, onBackground = White, onSurface = White)) {
+            Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 5.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Branded masthead
+                Row(Modifier.fillMaxWidth().weight(0.78f).clip(RoundedCornerShape(8.dp)).background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF16052C), Color(0xFF061A42), Color(0xFF100522)))
+                ).border(1.dp, Gold.copy(.65f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("♛", color = Gold, fontSize = 18.sp, lineHeight = 16.sp)
+                        Text("◉ DJAY", color = White, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        Text("DAN FULANI ★★★", color = Gold, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                     }
-                    item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
-                            listOf("HOME", "LIBRARY", "VIDEO", "EFFECTS", "SAMPLER", "RECORDER", "SETTINGS").forEach { tab ->
-                                NavigationChip(tab, selectedTab == tab, Modifier.weight(1f)) { selectedTab = tab }
-                            }
-                        }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("DJAY DAN FULANI", color = Gold, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text("MIX  •  PLAY  •  ENJOY", color = Color(0xFFFFE66D), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                     }
-                    item {
-                        Text("FOUR-DECK WORKSTATION", color = Gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("Each deck has its own player. Load up to four tracks and play them independently.", color = Color.LightGray, fontSize = 12.sp)
-                    }
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DeckCard("A", Blue, engine.states["A"] ?: DeckPlaybackState(), Modifier.weight(1f),
-                                    onLoad = { selectedDeck = "A"; picker.launch(arrayOf("audio/*")) },
-                                    onPlay = { engine.togglePlayback("A") }, onStop = { engine.stop("A") },
-                                    onSeek = { fraction, length -> engine.seek("A", (fraction * length).toLong()) })
-                                DeckCard("B", Red, engine.states["B"] ?: DeckPlaybackState(), Modifier.weight(1f),
-                                    onLoad = { selectedDeck = "B"; picker.launch(arrayOf("audio/*")) },
-                                    onPlay = { engine.togglePlayback("B") }, onStop = { engine.stop("B") },
-                                    onSeek = { fraction, length -> engine.seek("B", (fraction * length).toLong()) })
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DeckCard("C", Purple, engine.states["C"] ?: DeckPlaybackState(), Modifier.weight(1f),
-                                    onLoad = { selectedDeck = "C"; picker.launch(arrayOf("audio/*")) },
-                                    onPlay = { engine.togglePlayback("C") }, onStop = { engine.stop("C") },
-                                    onSeek = { fraction, length -> engine.seek("C", (fraction * length).toLong()) })
-                                DeckCard("D", Green, engine.states["D"] ?: DeckPlaybackState(), Modifier.weight(1f),
-                                    onLoad = { selectedDeck = "D"; picker.launch(arrayOf("audio/*")) },
-                                    onPlay = { engine.togglePlayback("D") }, onStop = { engine.stop("D") },
-                                    onSeek = { fraction, length -> engine.seek("D", (fraction * length).toLong()) })
-                            }
-                        }
-                    }
-                    item {
-                        InfoPanel("CENTRAL MIXER — NEXT STAGE", Gold,
-                            "Independent playback is now connected. PCM master mixing, channel EQ, filters, meters and crossfader are not implemented yet.")
-                    }
-                    item {
-                        InfoPanel("VIDEO / MASTER MONITOR — NEXT STAGE", Blue,
-                            "Live video playback and routing video audio into the deck engine will be added after the audio foundation.")
-                    }
-                    item {
-                        Text("PLAYBACK STATUS", color = Gold, fontWeight = FontWeight.Bold)
-                        Text(status, color = Color.LightGray, fontSize = 12.sp)
-                        Text("Four independent Media3 players. Oboe low-latency PCM mixing and BPM sync remain future work.",
-                            color = Red, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("The Ultimate", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("DJ Mix App", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                        Text("for Android", color = White, fontSize = 10.sp)
                     }
                 }
+
+                // Full navigation row
+                Row(Modifier.fillMaxWidth().weight(.42f).clip(RoundedCornerShape(7.dp)).background(Color(0xFF10182A)).padding(horizontal = 3.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    listOf("HOME", "LIBRARY", "VIDEO", "EFFECTS", "SAMPLER", "RECORDER", "SETTINGS").forEach { tab ->
+                        TextButton(onClick = { selectedTab = tab }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                            colors = ButtonDefaults.textButtonColors(containerColor = if (selectedTab == tab) Color(0xFF0759D5) else Color.Transparent, contentColor = White)) {
+                            Text(tab, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                    Button(onClick = { status = "Upgrade options are not connected in this offline build." },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 1.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) {
+                        Text("♛ UPGRADE", fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+
+                // Main four-deck workstation with central mixer
+                Row(Modifier.fillMaxWidth().weight(3.55f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        DeckPanel("A", Blue, engine.states["A"] ?: DeckPlaybackState(), Modifier.weight(1f),
+                            { selectedDeck = "A"; audioPicker.launch(arrayOf("audio/*")) },
+                            { engine.togglePlayback("A") }, { engine.stop("A") },
+                            { f, d -> engine.seek("A", (f*d).toLong()) })
+                        DeckPanel("C", Purple, engine.states["C"] ?: DeckPlaybackState(), Modifier.weight(1f),
+                            { selectedDeck = "C"; audioPicker.launch(arrayOf("audio/*")) },
+                            { engine.togglePlayback("C") }, { engine.stop("C") },
+                            { f, d -> engine.seek("C", (f*d).toLong()) })
+                    }
+                    MixerPanel(
+                        Modifier.weight(.38f).fillMaxHeight(),
+                        master, { master = it; engine.setMasterGain(it) },
+                        cross, { cross = it; engine.setCrossfader(it) },
+                        onGain = { deck, value -> engine.setChannelGain(deck, value) }
+                    )
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        DeckPanel("B", Red, engine.states["B"] ?: DeckPlaybackState(), Modifier.weight(1f),
+                            { selectedDeck = "B"; audioPicker.launch(arrayOf("audio/*")) },
+                            { engine.togglePlayback("B") }, { engine.stop("B") },
+                            { f, d -> engine.seek("B", (f*d).toLong()) })
+                        DeckPanel("D", Green, engine.states["D"] ?: DeckPlaybackState(), Modifier.weight(1f),
+                            { selectedDeck = "D"; audioPicker.launch(arrayOf("audio/*")) },
+                            { engine.togglePlayback("D") }, { engine.stop("D") },
+                            { f, d -> engine.seek("D", (f*d).toLong()) })
+                    }
+                }
+
+                // Lower library / monitor / playlist / action strip
+                Row(Modifier.fillMaxWidth().weight(1.25f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.weight(.78f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).border(1.dp, Blue.copy(.6f), RoundedCornerShape(7.dp)).background(Panel).padding(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("My Library", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        listOf("♫  All Songs", "▣  All Videos", "☷  Playlists", "♥  Favorites", "◷  History").forEachIndexed { i, item ->
+                            Text(item, color = if (i == 0) Gold else White, fontSize = 9.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).background(if (i == 0) Color(0xFF064EBD) else Color.Transparent).padding(3.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1.95f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).border(1.dp, Gold.copy(.55f), RoundedCornerShape(7.dp)).background(Color.Black).padding(4.dp),
+                        verticalArrangement = Arrangement.SpaceBetween) {
+                        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(4.dp)).background(Color(0xFF111B2B)), contentAlignment = Alignment.Center) {
+                            if (videoLoaded) {
+                                AndroidView(factory = { context -> PlayerView(context).apply { player = videoPlayer; useController = false } },
+                                    update = { it.player = videoPlayer }, modifier = Modifier.fillMaxSize())
+                            } else {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Default.GraphicEq, null, tint = Blue, modifier = Modifier.size(26.dp))
+                                    Text("VIDEO / MASTER MONITOR", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("Upload a video to play it here", color = Color.LightGray, fontSize = 8.sp)
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(videoName, color = Color.LightGray, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { if (videoLoaded) { if (videoPlayer.isPlaying) videoPlayer.pause() else videoPlayer.play() } },
+                                enabled = videoLoaded, contentPadding = PaddingValues(0.dp)) {
+                                Icon(if (videoPlayer.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Blue, modifier = Modifier.size(17.dp))
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1.15f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).border(1.dp, Blue.copy(.55f), RoundedCornerShape(7.dp)).background(Panel).padding(5.dp)) {
+                        Text("Playlist", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        listOf("A", "B", "C", "D").forEach { d ->
+                            val s = engine.states[d] ?: DeckPlaybackState()
+                            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(d, color = deckColor(d), fontWeight = FontWeight.Black, fontSize = 9.sp)
+                                Spacer(Modifier.width(4.dp))
+                                Text(s.title, color = White, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text(formatTime(s.durationMs), color = Color.LightGray, fontSize = 8.sp)
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(.82f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        ActionButton("♫  UPLOAD AUDIO", Blue) { selectedDeck = "A"; audioPicker.launch(arrayOf("audio/*")) }
+                        ActionButton("▣  UPLOAD VIDEO", Red) { videoPicker.launch(arrayOf("video/*")) }
+                        ActionButton("●  RECORD MIX", Green) { status = "Mix recording is not implemented yet." }
+                        ActionButton("↗  SHARE MIX", Color(0xFFFF8A00)) { status = "Share becomes available after recording/export is implemented." }
+                        ActionButton("⇩  EXPORT MIX", Color(0xFF0759D5)) { status = "Export is not implemented yet." }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().weight(.30f).background(Color.Black), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("⚡ PROFESSIONAL DJ MIXING EXPERIENCE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    Text("⚡ Fast & Smooth     ◆ Secure & Reliable     ★ Offline Ready", color = White, fontSize = 8.sp)
+                    Text("DJAY DAN FULANI  ♛", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                }
+                Text(status, color = Color.LightGray, fontSize = 8.sp, maxLines = 1)
             }
         }
     }
 }
 
 @Composable
-private fun NavigationChip(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick, modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 1.dp, vertical = 3.dp),
-        colors = ButtonDefaults.textButtonColors(contentColor = if (selected) Gold else Color.White)
-    ) { Text(label, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-}
-
-@Composable
-private fun DeckCard(
-    label: String, accent: Color, state: DeckPlaybackState, modifier: Modifier,
-    onLoad: () -> Unit, onPlay: () -> Unit, onStop: () -> Unit,
-    onSeek: (Float, Long) -> Unit
+private fun DeckPanel(
+    name: String, accent: Color, state: DeckPlaybackState, modifier: Modifier,
+    onLoad: () -> Unit, onPlay: () -> Unit, onStop: () -> Unit, onSeek: (Float, Long) -> Unit
 ) {
     val duration = state.durationMs.coerceAtLeast(0L)
-    val position = state.positionMs.coerceIn(0L, duration.coerceAtLeast(0L))
-    Column(
-        modifier = modifier.border(1.dp, accent.copy(alpha = .8f), RoundedCornerShape(12.dp))
-            .background(Panel, RoundedCornerShape(12.dp)).padding(9.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("DECK $label", color = accent, fontWeight = FontWeight.Black, fontSize = 16.sp)
-            Spacer(Modifier.weight(1f))
-            Text(if (state.isReady) "READY" else "— BPM", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.MusicNote, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(5.dp))
-            Text(state.title, color = Color.White, fontSize = 10.sp, maxLines = 2)
-        }
-        Slider(
-            value = if (duration > 0L) position.toFloat() / duration.toFloat() else 0f,
-            onValueChange = { if (duration > 0L) onSeek(it, duration) },
-            enabled = duration > 0L,
-            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
-            modifier = Modifier.height(22.dp)
-        )
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Text(formatTime(position), color = Color.LightGray, fontSize = 9.sp)
-            Text(formatTime(duration), color = Color.LightGray, fontSize = 9.sp)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(
-                onClick = onLoad, modifier = Modifier.weight(1.2f),
-                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)
-            ) {
-                Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(13.dp))
-                Text("LOAD", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    val pos = state.positionMs.coerceIn(0L, duration)
+    Row(modifier.clip(RoundedCornerShape(8.dp)).background(Panel)
+        .border(1.dp, accent.copy(alpha = .85f), RoundedCornerShape(8.dp)).padding(5.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(23.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) {
+                    Text(name, color = Color.Black, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                }
+                Text("  DECK $name", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.weight(1f))
+                Text("BPM: --.-", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
             }
-            IconButton(onClick = onPlay, enabled = state.isReady, modifier = Modifier.size(34.dp)) {
-                Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (state.isPlaying) "Pause Deck $label" else "Play Deck $label",
-                    tint = accent)
+            Text(state.title, color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("DJAY DAN FULANI", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+                val mid = size.height / 2
+                val bars = 84
+                for (i in 0 until bars) {
+                    val wave = abs(kotlin.math.sin(i * 1.73) * kotlin.math.cos(i * .37)).toFloat()
+                    val h = 2.dp.toPx() + wave * size.height * .88f
+                    drawLine(accent.copy(alpha = .9f), androidx.compose.ui.geometry.Offset(i * size.width / bars, mid-h/2),
+                        androidx.compose.ui.geometry.Offset(i * size.width / bars, mid+h/2), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                }
             }
-            IconButton(onClick = onStop, enabled = state.isReady, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Default.Stop, contentDescription = "Stop Deck $label", tint = Color.White)
+            Slider(value = if (duration > 0) pos.toFloat()/duration else 0f, onValueChange = { if (duration > 0) onSeek(it, duration) },
+                enabled = duration > 0, modifier = Modifier.height(17.dp),
+                colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.DarkGray))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("${formatTime(pos)} / ${formatTime(duration)}", color = Color.LightGray, fontSize = 8.sp)
+                Spacer(Modifier.weight(1f))
+                TinyControl("CUE", state.isReady, accent) { onSeek(0f, duration) }
+                TinyControl("SYNC", false, accent) {}
+                TinyControl("LOOP", false, accent) {}
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = onLoad, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)) {
+                    Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(12.dp)); Text("LOAD", fontSize = 8.sp, fontWeight = FontWeight.Black)
+                }
+                IconButton(onClick = onPlay, enabled = state.isReady, modifier = Modifier.size(28.dp)) {
+                    Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = accent)
+                }
+                IconButton(onClick = onStop, enabled = state.isReady, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Default.Stop, null, tint = White)
+                }
+                Spacer(Modifier.weight(1f))
+                Text(if (state.isPlaying) "PLAYING" else if (state.isReady) "READY" else "0.0%", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
-        state.error?.let { Text(it, color = Red, fontSize = 9.sp) }
+        Column(Modifier.width(47.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Box(Modifier.size(43.dp).clip(CircleShape).background(Color(0xFF02050B)).border(2.dp, accent, CircleShape)
+                .clickable(enabled = state.isReady) { onPlay() }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(13.dp).clip(CircleShape).background(accent))
+            }
+            Text("JOG", color = Color.LightGray, fontSize = 7.sp)
+        }
     }
 }
 
 @Composable
-private fun InfoPanel(title: String, accent: Color, detail: String) {
-    Column(
-        Modifier.fillMaxWidth().border(1.dp, accent.copy(alpha = .6f), RoundedCornerShape(12.dp))
-            .background(Panel, RoundedCornerShape(12.dp)).padding(14.dp)
-    ) {
-        Text(title, color = accent, fontWeight = FontWeight.Bold)
-        Text(detail, color = Color.LightGray, fontSize = 12.sp)
+private fun TinyControl(label: String, enabled: Boolean, accent: Color, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, enabled = enabled, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+        modifier = Modifier.height(21.dp), border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(.6f))) {
+        Text(label, fontSize = 7.sp, color = if (enabled) accent else Color.Gray)
     }
 }
 
-private fun formatTime(milliseconds: Long): String {
-    val seconds = (milliseconds / 1000L).coerceAtLeast(0L)
-    return String.format(Locale.US, "%02d:%02d", seconds / 60L, seconds % 60L)
+@Composable
+private fun MixerPanel(
+    modifier: Modifier, master: Float, onMaster: (Float) -> Unit,
+    cross: Float, onCross: (Float) -> Unit, onGain: (String, Float) -> Unit
+) {
+    Column(modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF0B1120))
+        .border(1.dp, Color(0xFF354967), RoundedCornerShape(8.dp)).padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+        Text("▥", color = Blue, fontSize = 16.sp, fontWeight = FontWeight.Black)
+        Text("MIXER", color = White, fontSize = 8.sp, fontWeight = FontWeight.Black)
+        listOf("A", "B", "C", "D").forEach { deck ->
+            var gain by remember(deck) { mutableFloatStateOf(1f) }
+            Text(deck, color = deckColor(deck), fontSize = 8.sp, fontWeight = FontWeight.Black)
+            Slider(value = gain, onValueChange = { gain = it; onGain(deck, it) }, modifier = Modifier.width(45.dp).height(20.dp),
+                colors = SliderDefaults.colors(thumbColor = deckColor(deck), activeTrackColor = deckColor(deck)))
+        }
+        Text("MASTER", color = Gold, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+        Slider(value = master, onValueChange = onMaster, modifier = Modifier.width(55.dp).height(19.dp),
+            colors = SliderDefaults.colors(thumbColor = Gold, activeTrackColor = Gold))
+        Text("CROSSFADER", color = White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+        Slider(value = cross, onValueChange = onCross, valueRange = -1f..1f, modifier = Modifier.width(70.dp).height(20.dp),
+            colors = SliderDefaults.colors(thumbColor = Gold, activeTrackColor = Gold))
+    }
+}
+
+@Composable
+private fun ActionButton(label: String, color: Color, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().weight(1f),
+        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
+        shape = RoundedCornerShape(6.dp)) {
+        Text(label, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+    }
+}
+
+private fun deckColor(deck: String): Color = when(deck) { "A" -> Blue; "B" -> Red; "C" -> Purple; else -> Green }
+private fun formatTime(ms: Long): String {
+    val sec = (ms / 1000L).coerceAtLeast(0L)
+    return String.format(Locale.US, "%02d:%02d", sec / 60L, sec % 60L)
 }
