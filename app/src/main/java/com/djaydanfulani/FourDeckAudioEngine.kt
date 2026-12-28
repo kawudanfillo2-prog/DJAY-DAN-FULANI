@@ -54,6 +54,7 @@ class FourDeckAudioEngine(context: Context) {
     private val hotCues = mutableMapOf<String, MutableMap<Int, Long>>()
     private val loopRanges = mutableMapOf<String, Pair<Long, Long>>()
     private val analysisExecutor = Executors.newFixedThreadPool(2)
+    private val loadTokens = mutableMapOf<String, Int>()
     private var masterDeck = "A"
 
     private fun crossfadeGain(deck: String): Float = when (deck) {
@@ -119,6 +120,8 @@ class FourDeckAudioEngine(context: Context) {
 
     fun load(deck: String, uri: Uri, displayName: String, isVideo: Boolean = false) {
         val player = players[deck] ?: return
+        val token = (loadTokens[deck] ?: 0) + 1
+        loadTokens[deck] = token
         cuePoints.remove(deck)
         hotCues.remove(deck)
         loopRanges.remove(deck)
@@ -145,10 +148,12 @@ class FourDeckAudioEngine(context: Context) {
         player.prepare()
         analysisExecutor.execute {
             val detected = BpmAnalyzer.analyze(appContext, uri)
-            if (detected != null) {
-                update(deck) { it.copy(bpm = detected.bpm, waveform = detected.waveform) }
-            } else {
-                update(deck) { it.copy(error = "BPM could not be detected for this file") }
+            if (loadTokens[deck] == token) {
+                if (detected != null) {
+                    update(deck) { it.copy(bpm = detected.bpm, waveform = detected.waveform) }
+                } else {
+                    update(deck) { it.copy(error = "BPM could not be detected for this file") }
+                }
             }
         }
     }
