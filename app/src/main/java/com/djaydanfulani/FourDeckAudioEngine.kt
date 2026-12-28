@@ -260,8 +260,13 @@ class FourDeckAudioEngine(context: Context) {
         if (player.mediaItemCount == 0) return
         val enabled = !(states[deck]?.loopEnabled ?: false)
         if (enabled) {
-            val start = player.currentPosition.coerceAtLeast(0L)
-            val end = (start + 4000L).coerceAtMost(player.duration.coerceAtLeast(start + 4000L))
+            val duration = player.duration.coerceAtLeast(0L)
+            val start = player.currentPosition.coerceAtLeast(0L).coerceAtMost(duration)
+            val end = if (duration > 0L) (start + 4000L).coerceAtMost(duration) else start + 4000L
+            if (end <= start) {
+                update(deck) { it.copy(error = "Move playback earlier to set a loop") }
+                return
+            }
             loopRanges[deck] = start to end
         } else {
             loopRanges.remove(deck)
