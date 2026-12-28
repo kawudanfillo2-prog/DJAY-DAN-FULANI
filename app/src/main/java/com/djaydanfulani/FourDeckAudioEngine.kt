@@ -269,41 +269,41 @@ class FourDeckAudioEngine(context: Context) {
     }
 
     fun setEq(deck: String, band: String, normalized: Float) {
-        val eq = equalizers[deck] ?: return
-        val targetHz = when (band) { "LOW" -> 100; "MID" -> 1000; else -> 10000 }
-        runCatching {
-            val count = eq.numberOfBands.toInt()
-            if (count <= 0) return
-            val index = (0 until count).minByOrNull { kotlin.math.abs(eq.getCenterFreq(it.toShort()) / 1000 - targetHz) } ?: return
-            val range = eq.bandLevelRange
-            val bounded = normalized.coerceIn(-1f, 1f)
-            val level = (range[0] + (bounded + 1f) / 2f * (range[1] - range[0])).toInt().toShort()
-            eq.setBandLevel(index.toShort(), level)
-            eqValues.getOrPut(deck) { mutableMapOf() }[band] = bounded
-        }
+        if (band !in setOf("LOW", "MID", "HIGH")) return
+        eqValues.getOrPut(deck) { mutableMapOf("LOW" to 0f, "MID" to 0f, "HIGH" to 0f) }[band] = normalized.coerceIn(-1f, 1f)
+        applyEqCurve(deck)
     }
 
     fun setFilter(deck: String, normalized: Float) {
+        filterValues[deck] = normalized.coerceIn(-1f, 1f)
+        applyEqCurve(deck)
+    }
+
+    private fun applyEqCurve(deck: String) {
         val eq = equalizers[deck] ?: return
-        val value = normalized.coerceIn(-1f, 1f)
-        filterValues[deck] = value
         runCatching {
+            val count = eq.numberOfBands.toInt()
+            if (count <= 0) return
             val range = eq.bandLevelRange
-            val bands = eq.numberOfBands.toInt()
-            for (i in 0 until bands) {
-                val hz = eq.getCenterFreq(i.toShort()) / 1000
-                val cut = when {
-                    value > 0f && hz < 1200 -> value * 0.85f
-                    value < 0f && hz > 1200 -> -value * 0.85f
+            val values = eqValues.getOrPut(deck) { mutableMapOf("LOW" to 0f, "MID" to 0f, "HIGH" to 0f) }
+            val filter = filterValues[deck] ?: 0f
+            for (i in 0 until count) {
+                val hz = (eq.getCenterFreq(i.toShort()) / 1000f).coerceAtLeast(1f)
+                val lowWeight = (1f - (kotlin.math.ln(hz / 80f) / kotlin.math.ln(500f / 80f)).coerceIn(0f, 1f))
+                val highWeight = ((kotlin.math.ln(hz / 1500f) / kotlin.math.ln(12000f / 1500f)).coerceIn(0f, 1f))
+                val midWeight = (1f - lowWeight - highWeight).coerceAtLeast(0f)
+                val weightSum = (lowWeight + midWeight + highWeight).coerceAtLeast(0.001f)
+                val low = values["LOW"] ?: 0f
+                val mid = values["MID"] ?: 0f
+                val high = values["HIGH"] ?: 0f
+                val eqGain = (low * lowWeight + mid * midWeight + high * highWeight) / weightSum
+                val filterCut = when {
+                    filter > 0f -> filter * (1f - (hz / 1800f).coerceIn(0f, 1f))
+                    filter < 0f -> -filter * ((hz - 500f) / 6000f).coerceIn(0f, 1f)
                     else -> 0f
                 }
-                val base = when {
-                    hz < 250 -> eqValues[deck]?.get("LOW") ?: 0f
-                    hz < 4000 -> eqValues[deck]?.get("MID") ?: 0f
-                    else -> eqValues[deck]?.get("HIGH") ?: 0f
-                }
-                val normalizedLevel = (base * 0.5f - cut).coerceIn(-1f, 1f)
-                val level = (range[0] + (normalizedLevel + 1f) / 2f * (range[1] - range[0])).toInt().toShort()
+                val normalized = (eqGain - filterCut).coerceIn(-1f, 1f)
+                val level = (range[0] + (normalized + 1f) / 2f * (range[1] - range[0])).toInt().toShort()
                 eq.setBandLevel(i.toShort(), level)
             }
         }
