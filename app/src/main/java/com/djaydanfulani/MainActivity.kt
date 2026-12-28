@@ -123,18 +123,22 @@ class MainActivity : ComponentActivity() {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 DeckCard("A", Blue, engine.states["A"] ?: DeckPlaybackState(), Modifier.weight(1f),
                                     onLoad = { selectedDeck = "A"; picker.launch(arrayOf("audio/*")) },
-                                    onPlay = { engine.togglePlayback("A") }, onStop = { engine.stop("A") })
+                                    onPlay = { engine.togglePlayback("A") }, onStop = { engine.stop("A") },
+                                    onSeek = { fraction, length -> engine.seek("A", (fraction * length).toLong()) })
                                 DeckCard("B", Red, engine.states["B"] ?: DeckPlaybackState(), Modifier.weight(1f),
                                     onLoad = { selectedDeck = "B"; picker.launch(arrayOf("audio/*")) },
-                                    onPlay = { engine.togglePlayback("B") }, onStop = { engine.stop("B") })
+                                    onPlay = { engine.togglePlayback("B") }, onStop = { engine.stop("B") },
+                                    onSeek = { fraction, length -> engine.seek("B", (fraction * length).toLong()) })
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 DeckCard("C", Purple, engine.states["C"] ?: DeckPlaybackState(), Modifier.weight(1f),
                                     onLoad = { selectedDeck = "C"; picker.launch(arrayOf("audio/*")) },
-                                    onPlay = { engine.togglePlayback("C") }, onStop = { engine.stop("C") })
+                                    onPlay = { engine.togglePlayback("C") }, onStop = { engine.stop("C") },
+                                    onSeek = { fraction, length -> engine.seek("C", (fraction * length).toLong()) })
                                 DeckCard("D", Green, engine.states["D"] ?: DeckPlaybackState(), Modifier.weight(1f),
                                     onLoad = { selectedDeck = "D"; picker.launch(arrayOf("audio/*")) },
-                                    onPlay = { engine.togglePlayback("D") }, onStop = { engine.stop("D") })
+                                    onPlay = { engine.togglePlayback("D") }, onStop = { engine.stop("D") },
+                                    onSeek = { fraction, length -> engine.seek("D", (fraction * length).toLong()) })
                             }
                         }
                     }
@@ -170,7 +174,8 @@ private fun NavigationChip(label: String, selected: Boolean, modifier: Modifier,
 @Composable
 private fun DeckCard(
     label: String, accent: Color, state: DeckPlaybackState, modifier: Modifier,
-    onLoad: () -> Unit, onPlay: () -> Unit, onStop: () -> Unit
+    onLoad: () -> Unit, onPlay: () -> Unit, onStop: () -> Unit,
+    onSeek: (Float, Long) -> Unit
 ) {
     val duration = state.durationMs.coerceAtLeast(0L)
     val position = state.positionMs.coerceIn(0L, duration.coerceAtLeast(0L))
@@ -191,7 +196,7 @@ private fun DeckCard(
         }
         Slider(
             value = if (duration > 0L) position.toFloat() / duration.toFloat() else 0f,
-            onValueChange = { if (duration > 0L) onSeekFraction(it, duration, label) },
+            onValueChange = { if (duration > 0L) onSeek(it, duration) },
             enabled = duration > 0L,
             colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
             modifier = Modifier.height(22.dp)
@@ -231,10 +236,6 @@ private fun InfoPanel(title: String, accent: Color, detail: String) {
         Text(title, color = accent, fontWeight = FontWeight.Bold)
         Text(detail, color = Color.LightGray, fontSize = 12.sp)
     }
-}
-
-private fun onSeekFraction(value: Float, duration: Long, label: String) {
-    // Replaced by the deck-specific callback in the next UI refinement.
 }
 
 private fun formatTime(milliseconds: Long): String {
