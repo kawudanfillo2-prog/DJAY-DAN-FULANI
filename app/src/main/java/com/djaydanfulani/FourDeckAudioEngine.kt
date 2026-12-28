@@ -175,6 +175,8 @@ class FourDeckAudioEngine(context: Context) {
         update(deck) { it.copy(pitchPercent = (speed - 1f) * 100f, syncActive = true) }
     }
 
+    fun player(deck: String): ExoPlayer? = players[deck]
+
     fun togglePlayback(deck: String) {
         val player = players[deck] ?: return
         if (player.isPlaying) player.pause()
