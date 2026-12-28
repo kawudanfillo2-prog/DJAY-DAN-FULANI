@@ -178,7 +178,8 @@ class MainActivity : ComponentActivity() {
                         master, { master = it; engine.setMasterGain(it) },
                         cross, { cross = it; engine.setCrossfader(it) },
                         onGain = { deck, value -> engine.setChannelGain(deck, value) },
-                        onEq = { deck, band, value -> engine.setEq(deck, band, value) }
+                        onEq = { deck, band, value -> engine.setEq(deck, band, value) },
+                        onFilter = { deck, value -> engine.setFilter(deck, value) }
                     )
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         DeckPanel("B", Red, engine.states["B"] ?: DeckPlaybackState(), Modifier.weight(1f),
@@ -388,7 +389,7 @@ private fun TinyControl(label: String, enabled: Boolean, accent: Color, onClick:
 private fun MixerPanel(
     modifier: Modifier, master: Float, onMaster: (Float) -> Unit,
     cross: Float, onCross: (Float) -> Unit, onGain: (String, Float) -> Unit,
-    onEq: (String, String, Float) -> Unit
+    onEq: (String, String, Float) -> Unit, onFilter: (String, Float) -> Unit
 ) {
     Column(modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF0B1120))
         .border(1.dp, Color(0xFF354967), RoundedCornerShape(8.dp)).padding(4.dp),
@@ -408,6 +409,13 @@ private fun MixerPanel(
                         valueRange = -1f..1f, modifier = Modifier.width(42.dp).height(15.dp),
                         colors = SliderDefaults.colors(thumbColor = deckColor(deck), activeTrackColor = deckColor(deck)))
                 }
+            }
+            var filter by remember(deck) { mutableFloatStateOf(0f) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("F", color = Color.LightGray, fontSize = 6.sp)
+                Slider(value = filter, onValueChange = { filter = it; onFilter(deck, it) },
+                    valueRange = -1f..1f, modifier = Modifier.width(42.dp).height(15.dp),
+                    colors = SliderDefaults.colors(thumbColor = Gold, activeTrackColor = Gold))
             }
         }
         Text("MASTER", color = Gold, fontSize = 7.sp, fontWeight = FontWeight.Bold)
