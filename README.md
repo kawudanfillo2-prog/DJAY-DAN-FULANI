@@ -4,7 +4,7 @@
 An original Android-first, four-deck DJ workstation. The supplied reference image guides the visual identity; all branding and implementation are original.
 
 ## Project status
-**Landscape workstation UI refresh committed — not a finished DJ application.** The app now uses a landscape-first 16:9-inspired workstation layout: branded masthead, seven navigation tabs, four colour-coded decks, centre mixer controls, library, live video monitor, playlist and upload/record/share/export action strip. Four independent Media3 audio players remain the actual audio playback layer. Actual BPM analysis, intelligent synchronization, scratch-capable jog wheels, audio/video routing, recording/export, and APK device testing remain future milestones.
+**Android landscape workstation and an initial real playback build are in the repository. This is a working development build, not yet a complete professional DJ release.** The UI follows the supplied reference's landscape arrangement: masthead, navigation, four colour-coded decks in a 2×2 layout, central four-channel mixer, lower library/monitor/playlist/action panels and footer.
 
 ## Technology direction
 - Kotlin, Jetpack Compose, AndroidX
@@ -15,16 +15,26 @@ An original Android-first, four-deck DJ workstation. The supplied reference imag
 - Room for the future offline library
 - GitHub Actions for Android builds
 
-## Roadmap
-1. Android project foundation, branding, navigation, four-deck UI shell.
-2. Verify CI build and establish baseline APK artifact.
-3. Expand the initial four independent Media3 playback channels into a low-latency PCM audio engine and master output.
-4. Mixer, gain, EQ, filters, and crossfader.
-5. BPM analysis, beat grids, and bidirectional master-deck sync.
-6. Scratch-capable jog controls and effects.
-7. Video monitor and media audio routing.
-8. Recording, export, library, playlists, and sampler.
-9. Device testing, latency tuning, lifecycle and offline QA.
+## Implemented in the current source
+- Four independent Media3 ExoPlayer deck instances.
+- Per-deck audio and video document pickers using Android Storage Access Framework.
+- Per-deck play/pause, stop, seek, pitch-rate adjustment, cue, cue return, four hot cues and a four-second loop.
+- Background decoded-audio BPM estimate and waveform extraction, with stale-result protection when a deck is reloaded.
+- Selectable master deck and tempo-ratio SYNC with approximate beat-position alignment.
+- Per-deck channel gain, master gain, A/C versus B/D crossfader, platform LOW/MID/HIGH EQ and filter curve, and platform reverb where supported.
+- Shared Media3 video monitor for the selected deck.
+- Embedded title, artist and album-art metadata extraction where the file provides tags.
+- GitHub Actions debug APK and CI workflows.
+
+## Remaining before a full professional release
+- A true shared low-latency PCM/Oboe audio mixer; current players are independent Android Media3 outputs, so crossfader/EQ behaviour depends on platform audio effects and is not equivalent to a dedicated DSP mix bus.
+- Accurate beat-grid/phase detection, key-lock time-stretch, and true scratch/vinyl jog behaviour.
+- Full video/audio routing into a single mix bus.
+- Eight-slot sampler UI and persistent sample bank.
+- Actual master-mix recording and WAV/encoded export; the current Record/Share/Export buttons are not implemented and must not be treated as functional.
+- Room-backed persistent library, playlist management, favorites and history.
+- Complete Effects page and parameterized effect chain; current reverb is only a basic platform effect.
+- Real-device testing for four simultaneous tracks, latency, audio focus, Bluetooth/headphones, thermal behaviour, lifecycle and varied media formats.
 
 ## Build
 Open in Android Studio with JDK 17 and Android SDK 35. GitHub Actions builds a debug APK and uploads it as a workflow artifact.
