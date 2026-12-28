@@ -142,8 +142,8 @@ class MainActivity : ComponentActivity() {
                 Row(Modifier.fillMaxWidth().weight(.42f).clip(RoundedCornerShape(7.dp)).background(Color(0xFF10182A)).padding(horizontal = 3.dp),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     listOf("⌂  HOME", "♫  LIBRARY", "▣  VIDEO", "★  EFFECTS", "▦  SAMPLER", "◉  RECORDER", "⚙  SETTINGS").forEach { tab ->
-                        TextButton(onClick = { selectedTab = tab }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                            colors = ButtonDefaults.textButtonColors(containerColor = if (selectedTab == tab) Color(0xFF0759D5) else Color.Transparent, contentColor = White)) {
+                        TextButton(onClick = { selectedTab = tab.substringAfter("  "); status = "${tab.substringAfter("  ")} section selected" }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                            colors = ButtonDefaults.textButtonColors(containerColor = if (selectedTab == tab.substringAfter("  ")) Color(0xFF0759D5) else Color.Transparent, contentColor = White)) {
                             Text(tab, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
@@ -206,7 +206,7 @@ class MainActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("My Library", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black)
                         listOf("♫  All Songs", "▣  All Videos", "☷  Playlists", "♥  Favorites", "◷  History").forEachIndexed { i, item ->
-                            Text(item, color = if (i == 0) Gold else White, fontSize = 9.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).background(if (i == 0) Color(0xFF064EBD) else Color.Transparent).padding(3.dp))
+                            Text(item, color = if (i == 0) Gold else White, fontSize = 9.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).clickable { selectedTab = item.substringAfter("  "); status = "${item.substringAfter("  ")} library selected" }.background(if (i == 0) Color(0xFF064EBD) else Color.Transparent).padding(3.dp))
                         }
                     }
                     Column(Modifier.weight(1.95f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).border(1.dp, Gold.copy(.55f), RoundedCornerShape(7.dp)).background(Color.Black).padding(4.dp),
