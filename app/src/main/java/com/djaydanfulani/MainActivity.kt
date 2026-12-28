@@ -337,7 +337,7 @@ private fun MixerPanel(
 }
 
 @Composable
-private fun ActionButton(label: String, color: Color, onClick: () -> Unit) {
+private fun ColumnScope.ActionButton(label: String, color: Color, onClick: () -> Unit) {
     Button(onClick = onClick, modifier = Modifier.fillMaxWidth().weight(1f),
         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
