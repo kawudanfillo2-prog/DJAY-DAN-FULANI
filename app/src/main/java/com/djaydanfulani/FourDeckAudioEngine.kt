@@ -9,6 +9,7 @@ import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.REPEAT_MODE_ONE
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.runtime.mutableStateMapOf
+import android.media.audiofx.Equalizer
 
 /**
  * First real playback layer: four independent Media3 players.
@@ -36,6 +37,8 @@ class FourDeckAudioEngine(context: Context) {
     private val channelGains = mutableMapOf("A" to 1f, "B" to 1f, "C" to 1f, "D" to 1f)
     private var masterGain = 1f
     private var crossfader = 0f
+    private val equalizers = mutableMapOf<String, Equalizer>()
+    private val eqValues = mutableMapOf<String, MutableMap<String, Float>>()
     private val cuePoints = mutableMapOf<String, Long>()
     private val hotCues = mutableMapOf<String, MutableMap<Int, Long>>()
 
@@ -73,6 +76,17 @@ class FourDeckAudioEngine(context: Context) {
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY && equalizers[deck] == null) {
+                        runCatching {
+                            Equalizer(0, player.audioSessionId).also { eq ->
+                                eq.enabled = true
+                                equalizers[deck] = eq
+                                listOf("LOW", "MID", "HIGH").forEach { band ->
+                                    eqValues.getOrPut(deck) { mutableMapOf() }[band] = 0f
+                                }
+                            }
+                        }
+                    }
                     update(deck) {
                         it.copy(
                             isReady = playbackState == Player.STATE_READY,
@@ -150,6 +164,21 @@ class FourDeckAudioEngine(context: Context) {
         update(deck) { it.copy(loopEnabled = enabled) }
     }
 
+    fun setEq(deck: String, band: String, normalized: Float) {
+        val eq = equalizers[deck] ?: return
+        val targetHz = when (band) { "LOW" -> 100; "MID" -> 1000; else -> 10000 }
+        runCatching {
+            val count = eq.numberOfBands.toInt()
+            if (count <= 0) return
+            val index = (0 until count).minByOrNull { kotlin.math.abs(eq.getCenterFreq(it.toShort()) / 1000 - targetHz) } ?: return
+            val range = eq.bandLevelRange
+            val bounded = normalized.coerceIn(-1f, 1f)
+            val level = (range[0] + (bounded + 1f) / 2f * (range[1] - range[0])).toInt().toShort()
+            eq.setBandLevel(index.toShort(), level)
+            eqValues.getOrPut(deck) { mutableMapOf() }[band] = bounded
+        }
+    }
+
     fun setPitch(deck: String, percent: Float) {
         val bounded = percent.coerceIn(-16f, 16f)
         players[deck]?.playbackParameters = PlaybackParameters(1f + bounded / 100f, 1f)
@@ -175,6 +204,8 @@ class FourDeckAudioEngine(context: Context) {
     }
 
     fun release() {
+        equalizers.values.forEach { runCatching { it.enabled = false; it.release() } }
+        equalizers.clear()
         players.values.forEach { it.release() }
     }
 
