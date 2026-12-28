@@ -309,11 +309,11 @@ private fun DeckPanel(
             Text(state.artist, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Canvas(Modifier.fillMaxWidth().height(14.dp)) {
                 val mid = size.height / 2
-                val bars = 84
+                val bars = 64
                 for (i in 0 until bars) {
-                    val wave = abs(kotlin.math.sin(i * 1.73) * kotlin.math.cos(i * .37)).toFloat()
-                    val h = 2.dp.toPx() + wave * size.height * .88f
-                    drawLine(accent.copy(alpha = .9f), androidx.compose.ui.geometry.Offset(i * size.width / bars, mid-h/2),
+                    val wave = state.waveform.getOrNull(i) ?: 0.025f
+                    val h = 1.dp.toPx() + wave * size.height * .90f
+                    drawLine(accent.copy(alpha = if (state.waveform.isEmpty()) .35f else .95f), androidx.compose.ui.geometry.Offset(i * size.width / bars, mid-h/2),
                         androidx.compose.ui.geometry.Offset(i * size.width / bars, mid+h/2), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
                 }
             }
