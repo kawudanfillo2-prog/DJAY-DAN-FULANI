@@ -164,12 +164,16 @@ class MainActivity : ComponentActivity() {
                             { selectedDeck = "A"; audioPicker.launch(arrayOf("audio/*")) },
                             { engine.togglePlayback("A") }, { engine.stop("A") },
                             { f, duration -> engine.seek("A", (f*duration).toLong()) },
-                            { value -> engine.setPitch("A", value) })
+                            { value -> engine.setPitch("A", value) },
+                            { engine.setCue("A") }, { engine.returnToCue("A") },
+                            { engine.toggleLoop("A") }, { slot -> engine.setOrTriggerHotCue("A", slot) })
                         DeckPanel("C", Purple, engine.states["C"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "C"; audioPicker.launch(arrayOf("audio/*")) },
                             { engine.togglePlayback("C") }, { engine.stop("C") },
                             { f, duration -> engine.seek("C", (f*duration).toLong()) },
-                            { value -> engine.setPitch("C", value) })
+                            { value -> engine.setPitch("C", value) },
+                            { engine.setCue("C") }, { engine.returnToCue("C") },
+                            { engine.toggleLoop("C") }, { slot -> engine.setOrTriggerHotCue("C", slot) })
                     }
                     MixerPanel(
                         Modifier.weight(.38f).fillMaxHeight(),
@@ -182,12 +186,16 @@ class MainActivity : ComponentActivity() {
                             { selectedDeck = "B"; audioPicker.launch(arrayOf("audio/*")) },
                             { engine.togglePlayback("B") }, { engine.stop("B") },
                             { f, duration -> engine.seek("B", (f*duration).toLong()) },
-                            { value -> engine.setPitch("B", value) })
+                            { value -> engine.setPitch("B", value) },
+                            { engine.setCue("B") }, { engine.returnToCue("B") },
+                            { engine.toggleLoop("B") }, { slot -> engine.setOrTriggerHotCue("B", slot) })
                         DeckPanel("D", Green, engine.states["D"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "D"; audioPicker.launch(arrayOf("audio/*")) },
                             { engine.togglePlayback("D") }, { engine.stop("D") },
                             { f, duration -> engine.seek("D", (f*duration).toLong()) },
-                            { value -> engine.setPitch("D", value) })
+                            { value -> engine.setPitch("D", value) },
+                            { engine.setCue("D") }, { engine.returnToCue("D") },
+                            { engine.toggleLoop("D") }, { slot -> engine.setOrTriggerHotCue("D", slot) })
                     }
                 }
 
@@ -262,7 +270,8 @@ class MainActivity : ComponentActivity() {
 private fun DeckPanel(
     name: String, accent: Color, state: DeckPlaybackState, modifier: Modifier,
     onLoad: () -> Unit, onPlay: () -> Unit, onStop: () -> Unit, onSeek: (Float, Long) -> Unit,
-    onPitch: (Float) -> Unit
+    onPitch: (Float) -> Unit, onSetCue: () -> Unit, onReturnCue: () -> Unit,
+    onLoop: () -> Unit, onHotCue: (Int) -> Unit
 ) {
     val duration = state.durationMs.coerceAtLeast(0L)
     val pos = state.positionMs.coerceIn(0L, duration)
@@ -300,12 +309,16 @@ private fun DeckPanel(
                     colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.DarkGray))
                 Text(String.format(Locale.US, "%+.1f%%", state.pitchPercent), color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${formatTime(pos)} / ${formatTime(duration)}", color = Color.LightGray, fontSize = 8.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("${formatTime(pos)} / ${formatTime(duration)}", color = Color.LightGray, fontSize = 7.sp)
                 Spacer(Modifier.weight(1f))
-                TinyControl("CUE", state.isReady, accent) { onSeek(0f, duration) }
-                TinyControl("SYNC", false, accent) {}
-                TinyControl("LOOP", false, accent) {}
+                TinyControl("SET CUE", state.isReady, accent, onSetCue)
+                TinyControl("CUE GO", state.isReady, accent, onReturnCue)
+                TinyControl(if (state.loopEnabled) "LOOP ON" else "LOOP", state.isReady, accent, onLoop)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("HOT", color = Color.LightGray, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                (1..4).forEach { slot -> TinyControl(" $slot ", state.isReady, accent) { onHotCue(slot) } }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onLoad, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
