@@ -4,7 +4,7 @@
 An original Android-first, four-deck DJ workstation. The supplied reference image guides the visual identity; all branding and implementation are original.
 
 ## Project status
-**Foundation stage — not a finished DJ application.** This repository establishes the Android project, branded Compose workstation shell, media-file selection entry point, and CI build workflow. Actual audio playback, BPM analysis, synchronization, effects, video routing, recording, and APK device testing remain future milestones.
+**Landscape workstation UI refresh committed — not a finished DJ application.** The app now uses a landscape-first 16:9-inspired workstation layout: branded masthead, seven navigation tabs, four colour-coded decks, centre mixer controls, library, live video monitor, playlist and upload/record/share/export action strip. Four independent Media3 audio players remain the actual audio playback layer. Actual audio playback, BPM analysis, synchronization, effects, video routing, recording, and APK device testing remain future milestones.
 
 ## Technology direction
 - Kotlin, Jetpack Compose, AndroidX
@@ -30,4 +30,4 @@ An original Android-first, four-deck DJ workstation. The supplied reference imag
 Open in Android Studio with JDK 17 and Android SDK 35. GitHub Actions builds a debug APK and uploads it as a workflow artifact.
 
 ## Truthful feature status
-The first real playback layer now uses four independent Media3 ExoPlayer instances. It supports selecting a local audio file for each deck, play/pause, stop, and seek. This is not yet a low-latency PCM mixer; BPM is not yet analyzed, and mixer controls are not yet connected to DSP. Features will be implemented in staged commits and tested before being marked complete.
+The first real playback layer uses four independent Media3 ExoPlayer instances. The new landscape UI exposes per-deck load/play/pause/stop/seek and working software channel/master gain and crossfader controls. The video monitor can load and play a selected video with Media3 UI. It supports selecting a local audio file for each deck, play/pause, stop, and seek. This is not yet a low-latency PCM mixer; BPM is not yet analyzed, and EQ, filters, BPM analysis, intelligent sync, scratch-capable jog control, recording and export are not yet implemented. Features will be implemented in staged commits and tested before being marked complete.
