@@ -5,8 +5,6 @@ import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackParameters
-import androidx.media3.common.Player.REPEAT_MODE_OFF
-import androidx.media3.common.Player.REPEAT_MODE_ONE
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.runtime.mutableStateMapOf
 import android.media.audiofx.Equalizer
@@ -41,6 +39,7 @@ class FourDeckAudioEngine(context: Context) {
     private val eqValues = mutableMapOf<String, MutableMap<String, Float>>()
     private val cuePoints = mutableMapOf<String, Long>()
     private val hotCues = mutableMapOf<String, MutableMap<Int, Long>>()
+    private val loopRanges = mutableMapOf<String, Pair<Long, Long>>()
 
     private fun crossfadeGain(deck: String): Float = when (deck) {
         "A", "C" -> if (crossfader > 0f) 1f - crossfader else 1f
@@ -107,6 +106,7 @@ class FourDeckAudioEngine(context: Context) {
         val player = players[deck] ?: return
         cuePoints.remove(deck)
         hotCues.remove(deck)
+        loopRanges.remove(deck)
         update(deck) { DeckPlaybackState(title = displayName) }
         player.stop()
         player.clearMediaItems()
@@ -159,8 +159,14 @@ class FourDeckAudioEngine(context: Context) {
     fun toggleLoop(deck: String) {
         val player = players[deck] ?: return
         if (player.mediaItemCount == 0) return
-        val enabled = player.repeatMode != REPEAT_MODE_ONE
-        player.repeatMode = if (enabled) REPEAT_MODE_ONE else REPEAT_MODE_OFF
+        val enabled = !(states[deck]?.loopEnabled ?: false)
+        if (enabled) {
+            val start = player.currentPosition.coerceAtLeast(0L)
+            val end = (start + 4000L).coerceAtMost(player.duration.coerceAtLeast(start + 4000L))
+            loopRanges[deck] = start to end
+        } else {
+            loopRanges.remove(deck)
+        }
         update(deck) { it.copy(loopEnabled = enabled) }
     }
 
@@ -192,6 +198,10 @@ class FourDeckAudioEngine(context: Context) {
     fun refreshPositions() {
         players.forEach { (deck, player) ->
             if (player.mediaItemCount > 0) {
+                val loop = loopRanges[deck]
+                if (loop != null && player.isPlaying && player.currentPosition >= loop.second) {
+                    player.seekTo(loop.first)
+                }
                 update(deck) {
                     it.copy(
                         durationMs = player.duration.coerceAtLeast(0L),
