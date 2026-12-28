@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player.REPEAT_MODE_OFF
+import androidx.media3.common.Player.REPEAT_MODE_ONE
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.runtime.mutableStateMapOf
 
@@ -19,7 +21,8 @@ data class DeckPlaybackState(
     val durationMs: Long = 0L,
     val positionMs: Long = 0L,
     val error: String? = null,
-    val pitchPercent: Float = 0f
+    val pitchPercent: Float = 0f,
+    val loopEnabled: Boolean = false
 )
 
 class FourDeckAudioEngine(context: Context) {
@@ -33,6 +36,8 @@ class FourDeckAudioEngine(context: Context) {
     private val channelGains = mutableMapOf("A" to 1f, "B" to 1f, "C" to 1f, "D" to 1f)
     private var masterGain = 1f
     private var crossfader = 0f
+    private val cuePoints = mutableMapOf<String, Long>()
+    private val hotCues = mutableMapOf<String, MutableMap<Int, Long>>()
 
     private fun crossfadeGain(deck: String): Float = when (deck) {
         "A", "C" -> if (crossfader > 0f) 1f - crossfader else 1f
@@ -86,6 +91,8 @@ class FourDeckAudioEngine(context: Context) {
 
     fun load(deck: String, uri: Uri, displayName: String) {
         val player = players[deck] ?: return
+        cuePoints.remove(deck)
+        hotCues.remove(deck)
         update(deck) { DeckPlaybackState(title = displayName) }
         player.stop()
         player.clearMediaItems()
@@ -110,6 +117,37 @@ class FourDeckAudioEngine(context: Context) {
     fun seek(deck: String, positionMs: Long) {
         players[deck]?.seekTo(positionMs.coerceAtLeast(0L))
         update(deck) { it.copy(positionMs = positionMs.coerceAtLeast(0L)) }
+    }
+
+
+    fun setCue(deck: String) {
+        val player = players[deck] ?: return
+        if (player.mediaItemCount == 0) return
+        cuePoints[deck] = player.currentPosition.coerceAtLeast(0L)
+    }
+
+    fun returnToCue(deck: String) {
+        val player = players[deck] ?: return
+        if (player.mediaItemCount == 0) return
+        player.seekTo(cuePoints[deck] ?: 0L)
+        player.pause()
+    }
+
+    fun setOrTriggerHotCue(deck: String, slot: Int) {
+        val player = players[deck] ?: return
+        if (slot !in 1..4 || player.mediaItemCount == 0) return
+        val cues = hotCues.getOrPut(deck) { mutableMapOf() }
+        val saved = cues[slot]
+        if (saved == null) cues[slot] = player.currentPosition.coerceAtLeast(0L)
+        else player.seekTo(saved)
+    }
+
+    fun toggleLoop(deck: String) {
+        val player = players[deck] ?: return
+        if (player.mediaItemCount == 0) return
+        val enabled = player.repeatMode != REPEAT_MODE_ONE
+        player.repeatMode = if (enabled) REPEAT_MODE_ONE else REPEAT_MODE_OFF
+        update(deck) { it.copy(loopEnabled = enabled) }
     }
 
     fun setPitch(deck: String, percent: Float) {
