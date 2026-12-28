@@ -29,6 +29,7 @@ data class DeckPlaybackState(
     val loopEnabled: Boolean = false,
     val reverbEnabled: Boolean = false,
     val bpm: Float = 0f,
+    val waveform: List<Float> = emptyList(),
     val isMaster: Boolean = false,
     val isVideo: Boolean = false,
     val syncActive: Boolean = false
@@ -145,7 +146,7 @@ class FourDeckAudioEngine(context: Context) {
         analysisExecutor.execute {
             val detected = BpmAnalyzer.analyze(appContext, uri)
             if (detected != null) {
-                update(deck) { it.copy(bpm = detected) }
+                update(deck) { it.copy(bpm = detected.bpm, waveform = detected.waveform) }
             } else {
                 update(deck) { it.copy(error = "BPM could not be detected for this file") }
             }
