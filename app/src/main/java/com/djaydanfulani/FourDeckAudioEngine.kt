@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.runtime.mutableStateMapOf
 
@@ -17,7 +18,8 @@ data class DeckPlaybackState(
     val isPlaying: Boolean = false,
     val durationMs: Long = 0L,
     val positionMs: Long = 0L,
-    val error: String? = null
+    val error: String? = null,
+    val pitchPercent: Float = 0f
 )
 
 class FourDeckAudioEngine(context: Context) {
@@ -108,6 +110,12 @@ class FourDeckAudioEngine(context: Context) {
     fun seek(deck: String, positionMs: Long) {
         players[deck]?.seekTo(positionMs.coerceAtLeast(0L))
         update(deck) { it.copy(positionMs = positionMs.coerceAtLeast(0L)) }
+    }
+
+    fun setPitch(deck: String, percent: Float) {
+        val bounded = percent.coerceIn(-16f, 16f)
+        players[deck]?.playbackParameters = PlaybackParameters(1f + bounded / 100f, 1f)
+        update(deck) { it.copy(pitchPercent = bounded) }
     }
 
     fun setVolume(deck: String, volume: Float) {
