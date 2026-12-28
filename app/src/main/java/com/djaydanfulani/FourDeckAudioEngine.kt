@@ -8,6 +8,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.runtime.mutableStateMapOf
 import android.media.audiofx.Equalizer
+import android.media.audiofx.PresetReverb
 
 /**
  * First real playback layer: four independent Media3 players.
@@ -21,7 +22,8 @@ data class DeckPlaybackState(
     val positionMs: Long = 0L,
     val error: String? = null,
     val pitchPercent: Float = 0f,
-    val loopEnabled: Boolean = false
+    val loopEnabled: Boolean = false,
+    val reverbEnabled: Boolean = false
 )
 
 class FourDeckAudioEngine(context: Context) {
@@ -36,6 +38,7 @@ class FourDeckAudioEngine(context: Context) {
     private var masterGain = 1f
     private var crossfader = 0f
     private val equalizers = mutableMapOf<String, Equalizer>()
+    private val reverbs = mutableMapOf<String, PresetReverb>()
     private val eqValues = mutableMapOf<String, MutableMap<String, Float>>()
     private val cuePoints = mutableMapOf<String, Long>()
     private val hotCues = mutableMapOf<String, MutableMap<Int, Long>>()
@@ -178,6 +181,21 @@ class FourDeckAudioEngine(context: Context) {
         update(deck) { it.copy(loopEnabled = enabled) }
     }
 
+    fun toggleReverb(deck: String) {
+        val player = players[deck] ?: return
+        if (player.mediaItemCount == 0) return
+        val enabled = !(states[deck]?.reverbEnabled ?: false)
+        runCatching {
+            val effect = reverbs[deck] ?: PresetReverb(0, player.audioSessionId).also { reverbs[deck] = it }
+            effect.preset = PresetReverb.PRESET_LARGEHALL
+            effect.enabled = enabled
+        }.onFailure {
+            update(deck) { it.copy(error = "Reverb unavailable on this device") }
+            return
+        }
+        update(deck) { it.copy(reverbEnabled = enabled) }
+    }
+
     fun setEq(deck: String, band: String, normalized: Float) {
         val eq = equalizers[deck] ?: return
         val targetHz = when (band) { "LOW" -> 100; "MID" -> 1000; else -> 10000 }
@@ -224,6 +242,8 @@ class FourDeckAudioEngine(context: Context) {
     fun release() {
         equalizers.values.forEach { runCatching { it.enabled = false; it.release() } }
         equalizers.clear()
+        reverbs.values.forEach { runCatching { it.enabled = false; it.release() } }
+        reverbs.clear()
         players.values.forEach { it.release() }
     }
 
