@@ -160,11 +160,13 @@ class MainActivity : ComponentActivity() {
                         DeckPanel("A", Blue, engine.states["A"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "A"; audioPicker.launch(arrayOf("audio/*")) },
                             { engine.togglePlayback("A") }, { engine.stop("A") },
-                            { f, d -> engine.seek("A", (f*d).toLong()) })
+                            { f, duration -> engine.seek("A", (f*duration).toLong()) },
+                            { value -> engine.setPitch("A", value) })
                         DeckPanel("C", Purple, engine.states["C"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "C"; audioPicker.launch(arrayOf("audio/*")) },
                             { engine.togglePlayback("C") }, { engine.stop("C") },
-                            { f, d -> engine.seek("C", (f*d).toLong()) })
+                            { f, duration -> engine.seek("C", (f*duration).toLong()) },
+                            { value -> engine.setPitch("C", value) })
                     }
                     MixerPanel(
                         Modifier.weight(.38f).fillMaxHeight(),
@@ -176,11 +178,13 @@ class MainActivity : ComponentActivity() {
                         DeckPanel("B", Red, engine.states["B"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "B"; audioPicker.launch(arrayOf("audio/*")) },
                             { engine.togglePlayback("B") }, { engine.stop("B") },
-                            { f, d -> engine.seek("B", (f*d).toLong()) })
+                            { f, duration -> engine.seek("B", (f*duration).toLong()) },
+                            { value -> engine.setPitch("B", value) })
                         DeckPanel("D", Green, engine.states["D"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "D"; audioPicker.launch(arrayOf("audio/*")) },
                             { engine.togglePlayback("D") }, { engine.stop("D") },
-                            { f, d -> engine.seek("D", (f*d).toLong()) })
+                            { f, duration -> engine.seek("D", (f*duration).toLong()) },
+                            { value -> engine.setPitch("D", value) })
                     }
                 }
 
@@ -255,7 +259,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DeckPanel(
     name: String, accent: Color, state: DeckPlaybackState, modifier: Modifier,
-    onLoad: () -> Unit, onPlay: () -> Unit, onStop: () -> Unit, onSeek: (Float, Long) -> Unit
+    onLoad: () -> Unit, onPlay: () -> Unit, onStop: () -> Unit, onSeek: (Float, Long) -> Unit,
+    onPitch: (Float) -> Unit
 ) {
     val duration = state.durationMs.coerceAtLeast(0L)
     val pos = state.positionMs.coerceIn(0L, duration)
@@ -286,6 +291,13 @@ private fun DeckPanel(
             Slider(value = if (duration > 0) pos.toFloat()/duration else 0f, onValueChange = { if (duration > 0) onSeek(it, duration) },
                 enabled = duration > 0, modifier = Modifier.height(17.dp),
                 colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.DarkGray))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("PITCH", color = Color.LightGray, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                Slider(value = state.pitchPercent, onValueChange = onPitch, valueRange = -16f..16f,
+                    modifier = Modifier.weight(1f).height(17.dp),
+                    colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.DarkGray))
+                Text(String.format(Locale.US, "%+.1f%%", state.pitchPercent), color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("${formatTime(pos)} / ${formatTime(duration)}", color = Color.LightGray, fontSize = 8.sp)
                 Spacer(Modifier.weight(1f))
