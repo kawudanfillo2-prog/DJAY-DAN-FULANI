@@ -76,27 +76,18 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun DJayApp() {
         val engine = remember { FourDeckAudioEngine(applicationContext) }
-        val videoPlayer = remember { ExoPlayer.Builder(applicationContext).build() }
         var selectedDeck by remember { mutableStateOf("A") }
         var selectedTab by remember { mutableStateOf("HOME") }
-        var videoName by remember { mutableStateOf("DJAY DAN FULANI • VIDEO MONITOR") }
-        var videoLoaded by remember { mutableStateOf(false) }
-        var videoPosition by remember { mutableLongStateOf(0L) }
-        var videoDuration by remember { mutableLongStateOf(0L) }
         var master by remember { mutableFloatStateOf(1f) }
         var cross by remember { mutableFloatStateOf(0f) }
         var status by remember { mutableStateOf("Load a track into any deck to start mixing.") }
 
-        DisposableEffect(engine, videoPlayer) {
-            onDispose { engine.release(); videoPlayer.release() }
+        DisposableEffect(engine) {
+            onDispose { engine.release() }
         }
-        LaunchedEffect(engine, videoPlayer) {
+        LaunchedEffect(engine) {
             while (true) {
                 engine.refreshPositions()
-                if (videoLoaded) {
-                    videoPosition = videoPlayer.currentPosition.coerceAtLeast(0L)
-                    videoDuration = videoPlayer.duration.coerceAtLeast(0L)
-                }
                 delay(200)
             }
         }
@@ -105,19 +96,16 @@ class MainActivity : ComponentActivity() {
             if (uri != null) {
                 runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 val name = displayName(uri)
-                engine.load(selectedDeck, uri, name)
+                engine.load(selectedDeck, uri, name, false)
                 status = "$name loaded into Deck $selectedDeck"
             }
         }
         val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
                 runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                videoName = displayName(uri)
-                videoPlayer.setMediaItem(MediaItem.fromUri(uri))
-                videoPlayer.prepare()
-                videoPlayer.play()
-                videoLoaded = true
-                status = "Video loaded: $videoName"
+                val name = displayName(uri)
+                engine.load(selectedDeck, uri, name, true)
+                status = "Video $name loaded into Deck $selectedDeck; use that deck's controls"
             }
         }
 
@@ -168,18 +156,22 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         DeckPanel("A", Blue, engine.states["A"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "A"; audioPicker.launch(arrayOf("audio/*")) },
+                            { selectedDeck = "A"; videoPicker.launch(arrayOf("video/*")) },
                             { engine.togglePlayback("A") }, { engine.stop("A") },
                             { f, duration -> engine.seek("A", (f*duration).toLong()) },
                             { value -> engine.setPitch("A", value) },
                             { engine.setCue("A") }, { engine.returnToCue("A") },
-                            { engine.toggleLoop("A") }, { slot -> engine.setOrTriggerHotCue("A", slot) }, { delta -> engine.nudge("A", delta) }, { engine.toggleReverb("A") })
+                            { engine.toggleLoop("A") }, { slot -> engine.setOrTriggerHotCue("A", slot) }, { delta -> engine.nudge("A", delta) }, { engine.toggleReverb("A") },
+                            { engine.syncToMaster("A") }, { engine.setMasterDeck("A") })
                         DeckPanel("C", Purple, engine.states["C"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "C"; audioPicker.launch(arrayOf("audio/*")) },
+                            { selectedDeck = "C"; videoPicker.launch(arrayOf("video/*")) },
                             { engine.togglePlayback("C") }, { engine.stop("C") },
                             { f, duration -> engine.seek("C", (f*duration).toLong()) },
                             { value -> engine.setPitch("C", value) },
                             { engine.setCue("C") }, { engine.returnToCue("C") },
-                            { engine.toggleLoop("C") }, { slot -> engine.setOrTriggerHotCue("C", slot) }, { delta -> engine.nudge("C", delta) }, { engine.toggleReverb("C") })
+                            { engine.toggleLoop("C") }, { slot -> engine.setOrTriggerHotCue("C", slot) }, { delta -> engine.nudge("C", delta) }, { engine.toggleReverb("C") },
+                            { engine.syncToMaster("C") }, { engine.setMasterDeck("C") })
                     }
                     MixerPanel(
                         Modifier.weight(.38f).fillMaxHeight(),
@@ -191,18 +183,22 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         DeckPanel("B", Red, engine.states["B"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "B"; audioPicker.launch(arrayOf("audio/*")) },
+                            { selectedDeck = "B"; videoPicker.launch(arrayOf("video/*")) },
                             { engine.togglePlayback("B") }, { engine.stop("B") },
                             { f, duration -> engine.seek("B", (f*duration).toLong()) },
                             { value -> engine.setPitch("B", value) },
                             { engine.setCue("B") }, { engine.returnToCue("B") },
-                            { engine.toggleLoop("B") }, { slot -> engine.setOrTriggerHotCue("B", slot) }, { delta -> engine.nudge("B", delta) }, { engine.toggleReverb("B") })
+                            { engine.toggleLoop("B") }, { slot -> engine.setOrTriggerHotCue("B", slot) }, { delta -> engine.nudge("B", delta) }, { engine.toggleReverb("B") },
+                            { engine.syncToMaster("B") }, { engine.setMasterDeck("B") })
                         DeckPanel("D", Green, engine.states["D"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "D"; audioPicker.launch(arrayOf("audio/*")) },
+                            { selectedDeck = "D"; videoPicker.launch(arrayOf("video/*")) },
                             { engine.togglePlayback("D") }, { engine.stop("D") },
                             { f, duration -> engine.seek("D", (f*duration).toLong()) },
                             { value -> engine.setPitch("D", value) },
                             { engine.setCue("D") }, { engine.returnToCue("D") },
-                            { engine.toggleLoop("D") }, { slot -> engine.setOrTriggerHotCue("D", slot) }, { delta -> engine.nudge("D", delta) }, { engine.toggleReverb("D") })
+                            { engine.toggleLoop("D") }, { slot -> engine.setOrTriggerHotCue("D", slot) }, { delta -> engine.nudge("D", delta) }, { engine.toggleReverb("D") },
+                            { engine.syncToMaster("D") }, { engine.setMasterDeck("D") })
                     }
                 }
 
@@ -218,30 +214,30 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.weight(1.95f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).border(1.dp, Gold.copy(.55f), RoundedCornerShape(7.dp)).background(Color.Black).padding(4.dp),
                         verticalArrangement = Arrangement.SpaceBetween) {
                         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(4.dp)).background(Color(0xFF111B2B)), contentAlignment = Alignment.Center) {
-                            if (videoLoaded) {
-                                AndroidView(factory = { context -> PlayerView(context).apply { player = videoPlayer; useController = false } },
-                                    update = { it.player = videoPlayer }, modifier = Modifier.fillMaxSize())
+                            if ((engine.states[selectedDeck]?.isVideo == true) && (engine.states[selectedDeck]?.isReady == true)) {
+                                AndroidView(factory = { context -> PlayerView(context).apply { player = engine.player(selectedDeck); useController = false } },
+                                    update = { it.player = engine.player(selectedDeck) }, modifier = Modifier.fillMaxSize())
                             } else {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(Icons.Default.GraphicEq, null, tint = Blue, modifier = Modifier.size(26.dp))
                                     Text("VIDEO / MASTER MONITOR", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text("Upload a video to play it here", color = Color.LightGray, fontSize = 8.sp)
+                                    Text("Select VIDEO on Deck A, B, C or D", color = Color.LightGray, fontSize = 8.sp)
                                 }
                             }
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(formatTime(videoPosition), color = Color.LightGray, fontSize = 7.sp)
-                            Slider(value = if (videoDuration > 0L) videoPosition.toFloat() / videoDuration else 0f,
-                                onValueChange = { if (videoDuration > 0L) videoPlayer.seekTo((it * videoDuration).toLong()) },
-                                enabled = videoLoaded && videoDuration > 0L, modifier = Modifier.weight(1f).height(17.dp),
+                            Text(formatTime(engine.states[selectedDeck]?.positionMs ?: 0L), color = Color.LightGray, fontSize = 7.sp)
+                            Slider(value = if ((engine.states[selectedDeck]?.durationMs ?: 0L) > 0L) (engine.states[selectedDeck]?.positionMs ?: 0L).toFloat() / (engine.states[selectedDeck]?.durationMs ?: 1L) else 0f,
+                                onValueChange = { val s = engine.states[selectedDeck]; if (s != null) engine.seek(selectedDeck, (it * s.durationMs).toLong()) },
+                                enabled = engine.states[selectedDeck]?.isVideo == true && (engine.states[selectedDeck]?.durationMs ?: 0L) > 0L, modifier = Modifier.weight(1f).height(17.dp),
                                 colors = SliderDefaults.colors(thumbColor = Blue, activeTrackColor = Blue))
-                            Text(formatTime(videoDuration), color = Color.LightGray, fontSize = 7.sp)
-                            IconButton(onClick = { if (videoLoaded) { if (videoPlayer.isPlaying) videoPlayer.pause() else videoPlayer.play() } },
-                                enabled = videoLoaded, modifier = Modifier.size(25.dp)) {
-                                Icon(if (videoPlayer.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Blue, modifier = Modifier.size(17.dp))
+                            Text(formatTime(engine.states[selectedDeck]?.durationMs ?: 0L), color = Color.LightGray, fontSize = 7.sp)
+                            IconButton(onClick = { engine.togglePlayback(selectedDeck) },
+                                enabled = engine.states[selectedDeck]?.isVideo == true && engine.states[selectedDeck]?.isReady == true, modifier = Modifier.size(25.dp)) {
+                                Icon(if (engine.states[selectedDeck]?.isPlaying == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Blue, modifier = Modifier.size(17.dp))
                             }
                         }
-                        Text(videoName, color = Color.LightGray, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("MONITOR • DECK $selectedDeck • ${engine.states[selectedDeck]?.title ?: "No video loaded"}", color = Color.LightGray, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Column(Modifier.weight(1.15f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).border(1.dp, Blue.copy(.55f), RoundedCornerShape(7.dp)).background(Panel).padding(5.dp)) {
                         Text("Playlist", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black)
@@ -256,8 +252,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     Column(Modifier.weight(.82f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        ActionButton("♫  UPLOAD AUDIO", Blue) { selectedDeck = "A"; audioPicker.launch(arrayOf("audio/*")) }
-                        ActionButton("▣  UPLOAD VIDEO", Red) { videoPicker.launch(arrayOf("video/*")) }
+                        ActionButton("♫  LOAD TO SELECTED DECK", Blue) { audioPicker.launch(arrayOf("audio/*")) }
+                        ActionButton("▣  VIDEO TO SELECTED DECK", Red) { videoPicker.launch(arrayOf("video/*")) }
                         ActionButton("●  RECORD MIX", Green) { status = "Mix recording is not implemented yet." }
                         ActionButton("↗  SHARE MIX", Color(0xFFFF8A00)) { status = "Share becomes available after recording/export is implemented." }
                         ActionButton("⇩  EXPORT MIX", Color(0xFF0759D5)) { status = "Export is not implemented yet." }
@@ -276,9 +272,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DeckPanel(
     name: String, accent: Color, state: DeckPlaybackState, modifier: Modifier,
-    onLoad: () -> Unit, onPlay: () -> Unit, onStop: () -> Unit, onSeek: (Float, Long) -> Unit,
+    onLoad: () -> Unit, onLoadVideo: () -> Unit, onPlay: () -> Unit, onStop: () -> Unit, onSeek: (Float, Long) -> Unit,
     onPitch: (Float) -> Unit, onSetCue: () -> Unit, onReturnCue: () -> Unit,
-    onLoop: () -> Unit, onHotCue: (Int) -> Unit, onJog: (Long) -> Unit, onReverb: () -> Unit
+    onLoop: () -> Unit, onHotCue: (Int) -> Unit, onJog: (Long) -> Unit, onReverb: () -> Unit,
+    onSync: () -> Unit, onMaster: () -> Unit
 ) {
     val duration = state.durationMs.coerceAtLeast(0L)
     val pos = state.positionMs.coerceIn(0L, duration)
@@ -303,7 +300,9 @@ private fun DeckPanel(
                 }
                 Text("  DECK $name", color = White, fontSize = 10.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.weight(1f))
-                Text("BPM: --.-", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                Text(if (state.bpm > 0f) "BPM: ${String.format(Locale.US, "%.1f", state.bpm)}" else "BPM: SCAN", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                TinyControl(if (state.isMaster) "MASTER ✓" else "MASTER", true, Gold, onMaster)
+                TinyControl("SYNC", state.isReady && !state.isMaster, accent, onSync)
             }
             Text(state.title, color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(state.artist, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -343,9 +342,13 @@ private fun DeckPanel(
                 TinyControl(if (state.reverbEnabled) "REVERB ON" else "REVERB", state.isReady, accent, onReverb)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onLoad, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)) {
-                    Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(12.dp)); Text("LOAD", fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Button(onClick = onLoad, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black), modifier = Modifier.height(25.dp)) {
+                    Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(11.dp)); Text("AUDIO", fontSize = 7.sp, fontWeight = FontWeight.Black)
+                }
+                Button(onClick = onLoadVideo, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9B1B2C), contentColor = White), modifier = Modifier.height(25.dp)) {
+                    Icon(Icons.Default.VideoLibrary, null, modifier = Modifier.size(11.dp)); Text("VIDEO", fontSize = 7.sp, fontWeight = FontWeight.Black)
                 }
                 IconButton(onClick = onPlay, enabled = state.isReady, modifier = Modifier.size(28.dp)) {
                     Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = accent)
