@@ -1,6 +1,7 @@
 package com.djaydanfulani
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -16,6 +17,8 @@ import android.media.audiofx.PresetReverb
  */
 data class DeckPlaybackState(
     val title: String = "No track loaded",
+    val artist: String = "DJAY DAN FULANI",
+    val artworkBytes: ByteArray? = null,
     val isReady: Boolean = false,
     val isPlaying: Boolean = false,
     val durationMs: Long = 0L,
@@ -110,7 +113,23 @@ class FourDeckAudioEngine(context: Context) {
         cuePoints.remove(deck)
         hotCues.remove(deck)
         loopRanges.remove(deck)
-        update(deck) { DeckPlaybackState(title = displayName) }
+        val retriever = MediaMetadataRetriever()
+        val metadata = runCatching {
+            retriever.setDataSource(appContext, uri)
+            Triple(
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                retriever.embeddedPicture
+            )
+        }.getOrNull()
+        runCatching { retriever.release() }
+        update(deck) {
+            DeckPlaybackState(
+                title = metadata?.first?.takeIf { it.isNotBlank() } ?: displayName,
+                artist = metadata?.second?.takeIf { it.isNotBlank() } ?: "DJAY DAN FULANI",
+                artworkBytes = metadata?.third
+            )
+        }
         player.stop()
         player.clearMediaItems()
         player.setMediaItem(MediaItem.fromUri(uri))
