@@ -3,6 +3,7 @@
     <application
         android:allowBackup="true"
         android:label="DJAY DAN FULANI"
+        android:icon="@drawable/djay_logo"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
