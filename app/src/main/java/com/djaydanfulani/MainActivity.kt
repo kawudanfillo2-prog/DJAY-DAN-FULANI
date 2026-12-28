@@ -81,14 +81,28 @@ class MainActivity : ComponentActivity() {
         var master by remember { mutableFloatStateOf(1f) }
         var cross by remember { mutableFloatStateOf(0f) }
         var status by remember { mutableStateOf("Load a track into any deck to start mixing.") }
+        val prefs = remember { getSharedPreferences("djay_session", MODE_PRIVATE) }
+        val deckUris = remember { mutableStateMapOf<String, Uri>() }
+        var performanceMode by remember { mutableStateOf(prefs.getBoolean("performance_mode", false)) }
+        val previewPlayer = remember { ExoPlayer.Builder(applicationContext).build() }
+        var previewPlaying by remember { mutableStateOf(false) }
 
-        DisposableEffect(engine) {
-            onDispose { engine.release() }
+        DisposableEffect(engine, previewPlayer) {
+            onDispose { engine.release(); previewPlayer.release() }
         }
         LaunchedEffect(engine) {
+            listOf("A", "B", "C", "D").forEach { deck ->
+                val saved = prefs.getString("uri_$deck", null)
+                if (!saved.isNullOrBlank()) {
+                    val uri = Uri.parse(saved)
+                    deckUris[deck] = uri
+                    engine.load(deck, uri, prefs.getString("title_$deck", "Restored track") ?: "Restored track", prefs.getBoolean("video_$deck", false))
+                }
+            }
+            selectedDeck = prefs.getString("selected_deck", "A") ?: "A"
             while (true) {
                 engine.refreshPositions()
-                delay(200)
+                delay(if (performanceMode) 500L else 200L)
             }
         }
 
@@ -96,16 +110,20 @@ class MainActivity : ComponentActivity() {
             if (uri != null) {
                 runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 val name = displayName(uri)
+                deckUris[selectedDeck] = uri
+                prefs.edit().putString("uri_$selectedDeck", uri.toString()).putString("title_$selectedDeck", name).putBoolean("video_$selectedDeck", false).putString("selected_deck", selectedDeck).apply()
                 engine.load(selectedDeck, uri, name, false)
-                status = "$name loaded into Deck $selectedDeck"
+                status = "$name loaded into Deck $selectedDeck • Session auto-saved"
             }
         }
         val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
                 runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 val name = displayName(uri)
+                deckUris[selectedDeck] = uri
+                prefs.edit().putString("uri_$selectedDeck", uri.toString()).putString("title_$selectedDeck", name).putBoolean("video_$selectedDeck", true).putString("selected_deck", selectedDeck).apply()
                 engine.load(selectedDeck, uri, name, true)
-                status = "Video $name loaded into Deck $selectedDeck; use that deck's controls"
+                status = "Video $name loaded into Deck $selectedDeck • Session auto-saved"
             }
         }
 
@@ -145,6 +163,13 @@ class MainActivity : ComponentActivity() {
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 1.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) {
                         Text("♛ UPGRADE", fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
+                    TextButton(onClick = {
+                        performanceMode = !performanceMode
+                        prefs.edit().putBoolean("performance_mode", performanceMode).apply()
+                        status = if (performanceMode) "Performance mode ON • reduced UI refresh for lower battery/RAM use" else "Performance mode OFF • full refresh enabled"
+                    }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                        Text(if (performanceMode) "⚡ ECO" else "⚡ FULL", color = if (performanceMode) Green else Gold, fontSize = 8.sp, fontWeight = FontWeight.Black)
                     }
                     TextButton(onClick = { status = "More workstation options" }, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
                         Text("⋮", color = White, fontSize = 19.sp, fontWeight = FontWeight.Black)
@@ -256,7 +281,29 @@ class MainActivity : ComponentActivity() {
                         Text("MONITOR • DECK $selectedDeck • ${engine.states[selectedDeck]?.title ?: "No video loaded"}", color = Color.LightGray, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Column(Modifier.weight(1.15f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).border(1.dp, Blue.copy(.55f), RoundedCornerShape(7.dp)).background(Panel).padding(5.dp)) {
-                        Text("Playlist", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Playlist", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                val uri = deckUris[selectedDeck]
+                                if (uri == null) status = "Load a track into Deck $selectedDeck before pre-listening"
+                                else {
+                                    runCatching {
+                                        previewPlayer.stop()
+                                        previewPlayer.clearMediaItems()
+                                        previewPlayer.setMediaItem(MediaItem.fromUri(uri))
+                                        previewPlayer.prepare()
+                                        previewPlayer.play()
+                                        previewPlaying = true
+                                        status = "Pre-listening Deck $selectedDeck on device output"
+                                    }.onFailure { status = "Pre-listen unavailable: " + it.message }
+                                }
+                            }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                Text("♫ PRE-LISTEN", color = Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            }
+                            if (previewPlaying) TextButton(onClick = { previewPlayer.pause(); previewPlaying = false; status = "Pre-listen paused" }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) {
+                                Text("Ⅱ", color = White, fontSize = 11.sp)
+                            }
+                        }
                         listOf("A", "B", "C", "D").forEach { d ->
                             val s = engine.states[d] ?: DeckPlaybackState()
                             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
