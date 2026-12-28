@@ -179,7 +179,8 @@ class MainActivity : ComponentActivity() {
                         Modifier.weight(.38f).fillMaxHeight(),
                         master, { master = it; engine.setMasterGain(it) },
                         cross, { cross = it; engine.setCrossfader(it) },
-                        onGain = { deck, value -> engine.setChannelGain(deck, value) }
+                        onGain = { deck, value -> engine.setChannelGain(deck, value) },
+                        onEq = { deck, band, value -> engine.setEq(deck, band, value) }
                     )
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         DeckPanel("B", Red, engine.states["B"] ?: DeckPlaybackState(), Modifier.weight(1f),
@@ -356,7 +357,8 @@ private fun TinyControl(label: String, enabled: Boolean, accent: Color, onClick:
 @Composable
 private fun MixerPanel(
     modifier: Modifier, master: Float, onMaster: (Float) -> Unit,
-    cross: Float, onCross: (Float) -> Unit, onGain: (String, Float) -> Unit
+    cross: Float, onCross: (Float) -> Unit, onGain: (String, Float) -> Unit,
+    onEq: (String, String, Float) -> Unit
 ) {
     Column(modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF0B1120))
         .border(1.dp, Color(0xFF354967), RoundedCornerShape(8.dp)).padding(4.dp),
@@ -366,8 +368,17 @@ private fun MixerPanel(
         listOf("A", "B", "C", "D").forEach { deck ->
             var gain by remember(deck) { mutableFloatStateOf(1f) }
             Text(deck, color = deckColor(deck), fontSize = 8.sp, fontWeight = FontWeight.Black)
-            Slider(value = gain, onValueChange = { gain = it; onGain(deck, it) }, modifier = Modifier.width(45.dp).height(20.dp),
+            Slider(value = gain, onValueChange = { gain = it; onGain(deck, it) }, modifier = Modifier.width(45.dp).height(18.dp),
                 colors = SliderDefaults.colors(thumbColor = deckColor(deck), activeTrackColor = deckColor(deck)))
+            listOf("LOW", "MID", "HIGH").forEach { band ->
+                var eq by remember(deck, band) { mutableFloatStateOf(0f) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(band.take(1), color = Color.LightGray, fontSize = 6.sp)
+                    Slider(value = eq, onValueChange = { eq = it; onEq(deck, band, it) },
+                        valueRange = -1f..1f, modifier = Modifier.width(42.dp).height(15.dp),
+                        colors = SliderDefaults.colors(thumbColor = deckColor(deck), activeTrackColor = deckColor(deck)))
+                }
+            }
         }
         Text("MASTER", color = Gold, fontSize = 7.sp, fontWeight = FontWeight.Bold)
         Slider(value = master, onValueChange = onMaster, modifier = Modifier.width(55.dp).height(19.dp),
