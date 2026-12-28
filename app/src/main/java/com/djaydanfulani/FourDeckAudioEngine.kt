@@ -3,6 +3,8 @@ package com.djaydanfulani
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackParameters
@@ -54,6 +56,7 @@ class FourDeckAudioEngine(context: Context) {
     private val hotCues = mutableMapOf<String, MutableMap<Int, Long>>()
     private val loopRanges = mutableMapOf<String, Pair<Long, Long>>()
     private val analysisExecutor = Executors.newFixedThreadPool(2)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val loadTokens = mutableMapOf<String, Int>()
     private var masterDeck = "A"
 
@@ -148,11 +151,13 @@ class FourDeckAudioEngine(context: Context) {
         player.prepare()
         analysisExecutor.execute {
             val detected = BpmAnalyzer.analyze(appContext, uri)
-            if (loadTokens[deck] == token) {
-                if (detected != null) {
-                    update(deck) { it.copy(bpm = detected.bpm, waveform = detected.waveform) }
-                } else {
-                    update(deck) { it.copy(error = "BPM could not be detected for this file") }
+            mainHandler.post {
+                if (loadTokens[deck] == token) {
+                    if (detected != null) {
+                        update(deck) { it.copy(bpm = detected.bpm, waveform = detected.waveform) }
+                    } else {
+                        update(deck) { it.copy(error = "BPM could not be detected for this file") }
+                    }
                 }
             }
         }
