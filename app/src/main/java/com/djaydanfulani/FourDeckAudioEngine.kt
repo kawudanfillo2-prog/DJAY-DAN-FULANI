@@ -40,7 +40,7 @@ class FourDeckAudioEngine(context: Context) {
         ExoPlayer.Builder(appContext).build()
     }
     val states = mutableStateMapOf<String, DeckPlaybackState>().apply {
-        listOf("A", "B", "C", "D").forEach { put(it, DeckPlaybackState()) }
+        listOf("A", "B", "C", "D").forEach { put(it, DeckPlaybackState(isMaster = it == "A")) }
     }
     private val channelGains = mutableMapOf("A" to 1f, "B" to 1f, "C" to 1f, "D" to 1f)
     private var masterGain = 1f
@@ -48,6 +48,7 @@ class FourDeckAudioEngine(context: Context) {
     private val equalizers = mutableMapOf<String, Equalizer>()
     private val reverbs = mutableMapOf<String, PresetReverb>()
     private val eqValues = mutableMapOf<String, MutableMap<String, Float>>()
+    private val filterValues = mutableMapOf<String, Float>()
     private val cuePoints = mutableMapOf<String, Long>()
     private val hotCues = mutableMapOf<String, MutableMap<Int, Long>>()
     private val loopRanges = mutableMapOf<String, Pair<Long, Long>>()
@@ -268,6 +269,32 @@ class FourDeckAudioEngine(context: Context) {
             val level = (range[0] + (bounded + 1f) / 2f * (range[1] - range[0])).toInt().toShort()
             eq.setBandLevel(index.toShort(), level)
             eqValues.getOrPut(deck) { mutableMapOf() }[band] = bounded
+        }
+    }
+
+    fun setFilter(deck: String, normalized: Float) {
+        val eq = equalizers[deck] ?: return
+        val value = normalized.coerceIn(-1f, 1f)
+        filterValues[deck] = value
+        runCatching {
+            val range = eq.bandLevelRange
+            val bands = eq.numberOfBands.toInt()
+            for (i in 0 until bands) {
+                val hz = eq.getCenterFreq(i.toShort()) / 1000
+                val cut = when {
+                    value > 0f && hz < 1200 -> value * 0.85f
+                    value < 0f && hz > 1200 -> -value * 0.85f
+                    else -> 0f
+                }
+                val base = when {
+                    hz < 250 -> eqValues[deck]?.get("LOW") ?: 0f
+                    hz < 4000 -> eqValues[deck]?.get("MID") ?: 0f
+                    else -> eqValues[deck]?.get("HIGH") ?: 0f
+                }
+                val normalizedLevel = (base * 0.5f - cut).coerceIn(-1f, 1f)
+                val level = (range[0] + (normalizedLevel + 1f) / 2f * (range[1] - range[0])).toInt().toShort()
+                eq.setBandLevel(i.toShort(), level)
+            }
         }
     }
 
