@@ -1,6 +1,7 @@
 package com.djaydanfulani
 
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -9,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -278,9 +282,20 @@ private fun DeckPanel(
 ) {
     val duration = state.durationMs.coerceAtLeast(0L)
     val pos = state.positionMs.coerceIn(0L, duration)
+    val artwork = remember(state.artworkBytes) {
+        state.artworkBytes?.let { bytes -> runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull() }
+    }
     Row(modifier.clip(RoundedCornerShape(8.dp)).background(Panel)
         .border(1.dp, accent.copy(alpha = .85f), RoundedCornerShape(8.dp)).padding(5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.width(54.dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color(0xFF111B2B)), contentAlignment = Alignment.Center) {
+            if (artwork != null) {
+                Image(bitmap = artwork.asImageBitmap(), contentDescription = "Album artwork for ${state.title}",
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Icon(Icons.Default.Album, null, tint = accent, modifier = Modifier.size(27.dp))
+            }
+        }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(23.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) {
@@ -291,7 +306,7 @@ private fun DeckPanel(
                 Text("BPM: --.-", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
             }
             Text(state.title, color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("DJAY DAN FULANI", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Text(state.artist, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Canvas(Modifier.fillMaxWidth().height(22.dp)) {
                 val mid = size.height / 2
                 val bars = 84
