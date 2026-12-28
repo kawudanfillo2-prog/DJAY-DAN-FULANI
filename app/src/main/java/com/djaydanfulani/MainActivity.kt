@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
         DisposableEffect(engine, previewPlayer) {
             onDispose { engine.release(); previewPlayer.release() }
         }
-        LaunchedEffect(engine) {
+        LaunchedEffect(engine, performanceMode) {
             listOf("A", "B", "C", "D").forEach { deck ->
                 val saved = prefs.getString("uri_$deck", null)
                 if (!saved.isNullOrBlank()) {
