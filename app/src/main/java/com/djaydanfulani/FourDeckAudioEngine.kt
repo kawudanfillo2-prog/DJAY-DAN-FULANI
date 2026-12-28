@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import java.util.concurrent.Executors
 import android.media.audiofx.Equalizer
 import android.media.audiofx.PresetReverb
+import android.media.audiofx.Visualizer
 
 /**
  * First real playback layer: four independent Media3 players.
@@ -34,7 +35,8 @@ data class DeckPlaybackState(
     val waveform: List<Float> = emptyList(),
     val isMaster: Boolean = false,
     val isVideo: Boolean = false,
-    val syncActive: Boolean = false
+    val syncActive: Boolean = false,
+    val spectrum: List<Float> = emptyList()
 )
 
 class FourDeckAudioEngine(context: Context) {
@@ -50,6 +52,7 @@ class FourDeckAudioEngine(context: Context) {
     private var crossfader = 0f
     private val equalizers = mutableMapOf<String, Equalizer>()
     private val reverbs = mutableMapOf<String, PresetReverb>()
+    private val visualizers = mutableMapOf<String, Visualizer>()
     private val eqValues = mutableMapOf<String, MutableMap<String, Float>>()
     private val filterValues = mutableMapOf<String, Float>()
     private val cuePoints = mutableMapOf<String, Long>()
@@ -204,6 +207,35 @@ class FourDeckAudioEngine(context: Context) {
     }
 
     fun player(deck: String): ExoPlayer? = players[deck]
+
+    fun startVisualizer(deck: String): Boolean {
+        val player = players[deck] ?: return false
+        if (player.audioSessionId <= 0 || player.mediaItemCount == 0) return false
+        return runCatching {
+            visualizers.remove(deck)?.release()
+            val visualizer = Visualizer(player.audioSessionId)
+            visualizer.captureSize = Visualizer.getCaptureSizeRange()[1]
+            visualizer.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
+                override fun onWaveFormDataCapture(v: Visualizer, waveform: ByteArray, samplingRate: Int) = Unit
+                override fun onFftDataCapture(v: Visualizer, fft: ByteArray, samplingRate: Int) {
+                    val bars = (1 until minOf(fft.size / 2, 33)).map { i ->
+                        val real = fft[i * 2].toInt().toFloat()
+                        val imag = fft[i * 2 + 1].toInt().toFloat()
+                        ((kotlin.math.sqrt(real * real + imag * imag) / 48f).coerceIn(0f, 1f))
+                    }
+                    mainHandler.post { update(deck) { it.copy(spectrum = bars) } }
+                }
+            }, Visualizer.getMaxCaptureRate() / 2, false, true)
+            visualizer.enabled = true
+            visualizers[deck] = visualizer
+            true
+        }.getOrDefault(false)
+    }
+
+    fun stopVisualizer(deck: String) {
+        runCatching { visualizers.remove(deck)?.let { it.enabled = false; it.release() } }
+        update(deck) { it.copy(spectrum = emptyList()) }
+    }
 
     fun togglePlayback(deck: String) {
         val player = players[deck] ?: return
@@ -363,6 +395,8 @@ class FourDeckAudioEngine(context: Context) {
         equalizers.clear()
         reverbs.values.forEach { runCatching { it.enabled = false; it.release() } }
         reverbs.clear()
+        visualizers.values.forEach { runCatching { it.enabled = false; it.release() } }
+        visualizers.clear()
         analysisExecutor.shutdownNow()
         players.values.forEach { it.release() }
     }
