@@ -12,6 +12,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -166,14 +168,14 @@ class MainActivity : ComponentActivity() {
                             { f, duration -> engine.seek("A", (f*duration).toLong()) },
                             { value -> engine.setPitch("A", value) },
                             { engine.setCue("A") }, { engine.returnToCue("A") },
-                            { engine.toggleLoop("A") }, { slot -> engine.setOrTriggerHotCue("A", slot) })
+                            { engine.toggleLoop("A") }, { slot -> engine.setOrTriggerHotCue("A", slot) }, { delta -> engine.nudge("A", delta) }, { engine.toggleReverb("A") })
                         DeckPanel("C", Purple, engine.states["C"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "C"; audioPicker.launch(arrayOf("audio/*")) },
                             { engine.togglePlayback("C") }, { engine.stop("C") },
                             { f, duration -> engine.seek("C", (f*duration).toLong()) },
                             { value -> engine.setPitch("C", value) },
                             { engine.setCue("C") }, { engine.returnToCue("C") },
-                            { engine.toggleLoop("C") }, { slot -> engine.setOrTriggerHotCue("C", slot) })
+                            { engine.toggleLoop("C") }, { slot -> engine.setOrTriggerHotCue("C", slot) }, { delta -> engine.nudge("C", delta) }, { engine.toggleReverb("C") })
                     }
                     MixerPanel(
                         Modifier.weight(.38f).fillMaxHeight(),
@@ -189,14 +191,14 @@ class MainActivity : ComponentActivity() {
                             { f, duration -> engine.seek("B", (f*duration).toLong()) },
                             { value -> engine.setPitch("B", value) },
                             { engine.setCue("B") }, { engine.returnToCue("B") },
-                            { engine.toggleLoop("B") }, { slot -> engine.setOrTriggerHotCue("B", slot) })
+                            { engine.toggleLoop("B") }, { slot -> engine.setOrTriggerHotCue("B", slot) }, { delta -> engine.nudge("B", delta) }, { engine.toggleReverb("B") })
                         DeckPanel("D", Green, engine.states["D"] ?: DeckPlaybackState(), Modifier.weight(1f),
                             { selectedDeck = "D"; audioPicker.launch(arrayOf("audio/*")) },
                             { engine.togglePlayback("D") }, { engine.stop("D") },
                             { f, duration -> engine.seek("D", (f*duration).toLong()) },
                             { value -> engine.setPitch("D", value) },
                             { engine.setCue("D") }, { engine.returnToCue("D") },
-                            { engine.toggleLoop("D") }, { slot -> engine.setOrTriggerHotCue("D", slot) })
+                            { engine.toggleLoop("D") }, { slot -> engine.setOrTriggerHotCue("D", slot) }, { delta -> engine.nudge("D", delta) }, { engine.toggleReverb("D") })
                     }
                 }
 
@@ -272,7 +274,7 @@ private fun DeckPanel(
     name: String, accent: Color, state: DeckPlaybackState, modifier: Modifier,
     onLoad: () -> Unit, onPlay: () -> Unit, onStop: () -> Unit, onSeek: (Float, Long) -> Unit,
     onPitch: (Float) -> Unit, onSetCue: () -> Unit, onReturnCue: () -> Unit,
-    onLoop: () -> Unit, onHotCue: (Int) -> Unit
+    onLoop: () -> Unit, onHotCue: (Int) -> Unit, onJog: (Long) -> Unit, onReverb: () -> Unit
 ) {
     val duration = state.durationMs.coerceAtLeast(0L)
     val pos = state.positionMs.coerceIn(0L, duration)
@@ -321,6 +323,10 @@ private fun DeckPanel(
                 Text("HOT", color = Color.LightGray, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                 (1..4).forEach { slot -> TinyControl(" $slot ", state.isReady, accent) { onHotCue(slot) } }
             }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("FX", color = Color.LightGray, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                TinyControl(if (state.reverbEnabled) "REVERB ON" else "REVERB", state.isReady, accent, onReverb)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onLoad, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)) {
@@ -338,7 +344,13 @@ private fun DeckPanel(
         }
         Column(Modifier.width(47.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Box(Modifier.size(43.dp).clip(CircleShape).background(Color(0xFF02050B)).border(2.dp, accent, CircleShape)
-                .clickable(enabled = state.isReady) { onPlay() }, contentAlignment = Alignment.Center) {
+                .clickable(enabled = state.isReady) { onPlay() }
+                .pointerInput(state.isReady, pos) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        if (state.isReady) onJog((dragAmount.x * 28f).toLong())
+                    }
+                }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(13.dp).clip(CircleShape).background(accent))
             }
             Text("JOG", color = Color.LightGray, fontSize = 7.sp)
