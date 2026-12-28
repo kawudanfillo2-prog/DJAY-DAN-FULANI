@@ -12,8 +12,10 @@ import kotlin.math.sqrt
  * Offline BPM estimate from decoded audio. Uses short-time RMS onset strength
  * and autocorrelation; it reports an estimate, not a guaranteed beat grid.
  */
+data class BpmAnalysis(val bpm: Float, val waveform: List<Float>)
+
 object BpmAnalyzer {
-    fun analyze(context: Context, uri: Uri): Float? {
+    fun analyze(context: Context, uri: Uri): BpmAnalysis? {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
         try {
@@ -114,7 +116,14 @@ object BpmAnalyzer {
                 if (score > bestScore) { bestScore = score; bestLag = lag }
             }
             if (bestLag == 0 || bestScore < 0.04) return null
-            return (6000f / bestLag).coerceIn(50f, 240f)
+            val maxEnvelope = envelope.maxOrNull()?.coerceAtLeast(0.0001f) ?: 0.0001f
+            val waveform = (0 until 64).map { bin ->
+                val start = bin * envelope.size / 64
+                val end = ((bin + 1) * envelope.size / 64).coerceAtLeast(start + 1).coerceAtMost(envelope.size)
+                val peak = (start until end).maxOfOrNull { envelope[it] } ?: 0f
+                (peak / maxEnvelope).coerceIn(0.04f, 1f)
+            }
+            return BpmAnalysis((6000f / bestLag).coerceIn(50f, 240f), waveform)
         } catch (_: Exception) {
             return null
         } finally {
