@@ -142,13 +142,15 @@ class FourDeckAudioEngine(context: Context) {
             DeckPlaybackState(
                 title = metadata?.first?.takeIf { it.isNotBlank() } ?: displayName,
                 artist = metadata?.second?.takeIf { it.isNotBlank() } ?: "DJAY DAN FULANI",
-                artworkBytes = metadata?.third
+                artworkBytes = metadata?.third,
+                isVideo = isVideo
             )
         }
         player.stop()
         player.clearMediaItems()
         player.setMediaItem(MediaItem.fromUri(uri))
         player.prepare()
+        applyVolume(deck)
         analysisExecutor.execute {
             val detected = BpmAnalyzer.analyze(appContext, uri)
             mainHandler.post {
@@ -180,9 +182,23 @@ class FourDeckAudioEngine(context: Context) {
         }
         val speed = (targetBpm / sourceBpm).coerceIn(0.5f, 2f)
         player.playbackParameters = PlaybackParameters(speed, 1f)
+        // Estimate phase against the master's current beat position rather than
+        // assuming every track's first sample is beat zero.
+        val masterPlayer = players[masterDeck]
+        val masterPosition = masterPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        val masterSpeed = masterPlayer?.playbackParameters?.speed ?: 1f
         val beatMs = (60000f / targetBpm).toLong().coerceAtLeast(1L)
+        val masterBeatPosition = (masterPosition * masterSpeed).toLong()
+        val targetPhase = masterBeatPosition % beatMs
         val current = player.currentPosition.coerceAtLeast(0L)
-        val aligned = ((current + beatMs / 2) / beatMs) * beatMs
+        val currentPhase = (current * speed).toLong() % beatMs
+        val phaseDelta = targetPhase - currentPhase
+        val correction = when {
+            phaseDelta > beatMs / 2 -> phaseDelta - beatMs
+            phaseDelta < -beatMs / 2 -> phaseDelta + beatMs
+            else -> phaseDelta
+        }
+        val aligned = (current + (correction / speed).toLong()).coerceAtLeast(0L)
         player.seekTo(aligned.coerceAtMost(player.duration.coerceAtLeast(aligned)))
         update(deck) { it.copy(pitchPercent = (speed - 1f) * 100f, syncActive = true) }
     }
