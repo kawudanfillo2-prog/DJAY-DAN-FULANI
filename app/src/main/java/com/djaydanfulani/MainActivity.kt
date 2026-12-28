@@ -116,6 +116,12 @@ class MainActivity : ComponentActivity() {
                 status = "$name loaded into Deck $selectedDeck • Session auto-saved"
             }
         }
+        val spectrumPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                val started = engine.startVisualizer(selectedDeck)
+                status = if (started) "Live audio spectrum enabled for Deck $selectedDeck" else "Spectrum unavailable until a track is loaded"
+            } else status = "Microphone permission is needed for live spectrum capture"
+        }
         val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
                 runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -265,6 +271,17 @@ class MainActivity : ComponentActivity() {
                                     Text("Load video to Deck $selectedDeck or audio for artwork display", color = Color.LightGray, fontSize = 8.sp)
                                 }
                             }
+                            if (monitorState.spectrum.isNotEmpty()) {
+                                Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp)) {
+                                    val count = monitorState.spectrum.size.coerceAtLeast(1)
+                                    val step = size.width / count
+                                    monitorState.spectrum.forEachIndexed { index, level ->
+                                        val h = (level * size.height).coerceAtLeast(2.dp.toPx())
+                                        drawLine(Blue.copy(alpha = .9f), androidx.compose.ui.geometry.Offset(index * step + step / 2, size.height),
+                                            androidx.compose.ui.geometry.Offset(index * step + step / 2, size.height - h), strokeWidth = (step * .55f).coerceAtLeast(1.dp.toPx()), cap = StrokeCap.Round)
+                                    }
+                                }
+                            }
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(formatTime(engine.states[selectedDeck]?.positionMs ?: 0L), color = Color.LightGray, fontSize = 7.sp)
@@ -283,6 +300,14 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.weight(1.15f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).border(1.dp, Blue.copy(.55f), RoundedCornerShape(7.dp)).background(Panel).padding(5.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("Playlist", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                if (engine.states[selectedDeck]?.spectrum?.isNotEmpty() == true) {
+                                    engine.stopVisualizer(selectedDeck)
+                                    status = "Live spectrum stopped"
+                                } else spectrumPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                            }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                Text("▥ SPECTRUM", color = Blue, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            }
                             TextButton(onClick = {
                                 val uri = deckUris[selectedDeck]
                                 if (uri == null) status = "Load a track into Deck $selectedDeck before pre-listening"
