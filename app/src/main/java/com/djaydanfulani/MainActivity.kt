@@ -75,6 +75,8 @@ class MainActivity : ComponentActivity() {
         var selectedTab by remember { mutableStateOf("HOME") }
         var videoName by remember { mutableStateOf("DJAY DAN FULANI • VIDEO MONITOR") }
         var videoLoaded by remember { mutableStateOf(false) }
+        var videoPosition by remember { mutableLongStateOf(0L) }
+        var videoDuration by remember { mutableLongStateOf(0L) }
         var master by remember { mutableFloatStateOf(1f) }
         var cross by remember { mutableFloatStateOf(0f) }
         var status by remember { mutableStateOf("Load a track into any deck to start mixing.") }
@@ -82,8 +84,15 @@ class MainActivity : ComponentActivity() {
         DisposableEffect(engine, videoPlayer) {
             onDispose { engine.release(); videoPlayer.release() }
         }
-        LaunchedEffect(engine) {
-            while (true) { engine.refreshPositions(); delay(200) }
+        LaunchedEffect(engine, videoPlayer) {
+            while (true) {
+                engine.refreshPositions()
+                if (videoLoaded) {
+                    videoPosition = videoPlayer.currentPosition.coerceAtLeast(0L)
+                    videoDuration = videoPlayer.duration.coerceAtLeast(0L)
+                }
+                delay(200)
+            }
         }
 
         val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -198,13 +207,19 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(videoName, color = Color.LightGray, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { if (videoLoaded) { if (videoPlayer.isPlaying) videoPlayer.pause() else videoPlayer.play() } },
-                                enabled = videoLoaded, contentPadding = PaddingValues(0.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(formatTime(videoPosition), color = Color.LightGray, fontSize = 7.sp)
+                            Slider(value = if (videoDuration > 0L) videoPosition.toFloat() / videoDuration else 0f,
+                                onValueChange = { if (videoDuration > 0L) videoPlayer.seekTo((it * videoDuration).toLong()) },
+                                enabled = videoLoaded && videoDuration > 0L, modifier = Modifier.weight(1f).height(17.dp),
+                                colors = SliderDefaults.colors(thumbColor = Blue, activeTrackColor = Blue))
+                            Text(formatTime(videoDuration), color = Color.LightGray, fontSize = 7.sp)
+                            IconButton(onClick = { if (videoLoaded) { if (videoPlayer.isPlaying) videoPlayer.pause() else videoPlayer.play() } },
+                                enabled = videoLoaded, modifier = Modifier.size(25.dp)) {
                                 Icon(if (videoPlayer.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Blue, modifier = Modifier.size(17.dp))
                             }
                         }
+                        Text(videoName, color = Color.LightGray, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Column(Modifier.weight(1.15f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).border(1.dp, Blue.copy(.55f), RoundedCornerShape(7.dp)).background(Panel).padding(5.dp)) {
                         Text("Playlist", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black)
