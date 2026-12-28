@@ -307,7 +307,7 @@ private fun DeckPanel(
             }
             Text(state.title, color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(state.artist, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(14.dp)) {
                 val mid = size.height / 2
                 val bars = 84
                 for (i in 0 until bars) {
@@ -327,38 +327,23 @@ private fun DeckPanel(
                     colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.DarkGray))
                 Text(String.format(Locale.US, "%+.1f%%", state.pitchPercent), color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("${formatTime(pos)} / ${formatTime(duration)}", color = Color.LightGray, fontSize = 7.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(formatTime(pos), color = Color.LightGray, fontSize = 6.sp)
                 Spacer(Modifier.weight(1f))
-                TinyControl("SET CUE", state.isReady, accent, onSetCue)
-                TinyControl("CUE GO", state.isReady, accent, onReturnCue)
-                TinyControl(if (state.loopEnabled) "LOOP ON" else "4S LOOP", state.isReady, accent, onLoop)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("HOT", color = Color.LightGray, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                (1..4).forEach { slot -> TinyControl(" $slot ", state.isReady, accent) { onHotCue(slot) } }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("FX", color = Color.LightGray, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                TinyControl(if (state.reverbEnabled) "REVERB ON" else "REVERB", state.isReady, accent, onReverb)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onLoad, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black), modifier = Modifier.height(25.dp)) {
-                    Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(11.dp)); Text("AUDIO", fontSize = 7.sp, fontWeight = FontWeight.Black)
+                TinyControl("CUE", state.isReady, accent, onSetCue)
+                TinyControl("GO", state.isReady, accent, onReturnCue)
+                TinyControl(if (state.loopEnabled) "L✓" else "LOOP", state.isReady, accent, onLoop)
+                (1..4).forEach { slot -> TinyControl("$slot", state.isReady, accent) { onHotCue(slot) } }
+                TinyControl(if (state.reverbEnabled) "FX✓" else "FX", state.isReady, accent, onReverb)
+                TinyControl("AUDIO", true, accent, onLoad)
+                TinyControl("VIDEO", true, Red, onLoadVideo)
+                IconButton(onClick = onPlay, enabled = state.isReady, modifier = Modifier.size(22.dp)) {
+                    Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = accent, modifier = Modifier.size(16.dp))
                 }
-                Button(onClick = onLoadVideo, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9B1B2C), contentColor = White), modifier = Modifier.height(25.dp)) {
-                    Icon(Icons.Default.VideoLibrary, null, modifier = Modifier.size(11.dp)); Text("VIDEO", fontSize = 7.sp, fontWeight = FontWeight.Black)
+                IconButton(onClick = onStop, enabled = state.isReady, modifier = Modifier.size(22.dp)) {
+                    Icon(Icons.Default.Stop, null, tint = White, modifier = Modifier.size(15.dp))
                 }
-                IconButton(onClick = onPlay, enabled = state.isReady, modifier = Modifier.size(28.dp)) {
-                    Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = accent)
-                }
-                IconButton(onClick = onStop, enabled = state.isReady, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Default.Stop, null, tint = White)
-                }
-                Spacer(Modifier.weight(1f))
-                Text(if (state.isPlaying) "PLAYING" else if (state.isReady) "READY" else "0.0%", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Text(formatTime(duration), color = Color.LightGray, fontSize = 6.sp)
             }
         }
         Column(Modifier.width(47.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
