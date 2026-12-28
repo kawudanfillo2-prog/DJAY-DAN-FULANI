@@ -28,6 +28,35 @@ class FourDeckAudioEngine(context: Context) {
     val states = mutableStateMapOf<String, DeckPlaybackState>().apply {
         listOf("A", "B", "C", "D").forEach { put(it, DeckPlaybackState()) }
     }
+    private val channelGains = mutableMapOf("A" to 1f, "B" to 1f, "C" to 1f, "D" to 1f)
+    private var masterGain = 1f
+    private var crossfader = 0f
+
+    private fun crossfadeGain(deck: String): Float = when (deck) {
+        "A", "C" -> if (crossfader > 0f) 1f - crossfader else 1f
+        "B", "D" -> if (crossfader < 0f) 1f + crossfader else 1f
+        else -> 1f
+    }
+
+    private fun applyVolume(deck: String) {
+        val gain = (channelGains[deck] ?: 1f) * masterGain * crossfadeGain(deck)
+        players[deck]?.volume = gain.coerceIn(0f, 1f)
+    }
+
+    fun setChannelGain(deck: String, gain: Float) {
+        channelGains[deck] = gain.coerceIn(0f, 1f)
+        applyVolume(deck)
+    }
+
+    fun setMasterGain(gain: Float) {
+        masterGain = gain.coerceIn(0f, 1f)
+        players.keys.forEach(::applyVolume)
+    }
+
+    fun setCrossfader(value: Float) {
+        crossfader = value.coerceIn(-1f, 1f)
+        players.keys.forEach(::applyVolume)
+    }
 
     init {
         players.forEach { (deck, player) ->
@@ -82,7 +111,7 @@ class FourDeckAudioEngine(context: Context) {
     }
 
     fun setVolume(deck: String, volume: Float) {
-        players[deck]?.volume = volume.coerceIn(0f, 1f)
+        setChannelGain(deck, volume)
     }
 
     fun refreshPositions() {
