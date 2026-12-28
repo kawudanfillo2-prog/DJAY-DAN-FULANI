@@ -128,6 +128,14 @@ class FourDeckAudioEngine(context: Context) {
         }
     }
 
+    fun nudge(deck: String, deltaMs: Long) {
+        val player = players[deck] ?: return
+        if (player.mediaItemCount == 0) return
+        val target = (player.currentPosition + deltaMs).coerceIn(0L, player.duration.coerceAtLeast(0L))
+        player.seekTo(target)
+        update(deck) { it.copy(positionMs = target) }
+    }
+
     fun seek(deck: String, positionMs: Long) {
         players[deck]?.seekTo(positionMs.coerceAtLeast(0L))
         update(deck) { it.copy(positionMs = positionMs.coerceAtLeast(0L)) }
