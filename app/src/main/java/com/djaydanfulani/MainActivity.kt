@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
                 // Full navigation row
                 Row(Modifier.fillMaxWidth().weight(.42f).clip(RoundedCornerShape(7.dp)).background(Color(0xFF10182A)).padding(horizontal = 3.dp),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    listOf("HOME", "LIBRARY", "VIDEO", "EFFECTS", "SAMPLER", "RECORDER", "SETTINGS").forEach { tab ->
+                    listOf("⌂  HOME", "♫  LIBRARY", "▣  VIDEO", "★  EFFECTS", "▦  SAMPLER", "◉  RECORDER", "⚙  SETTINGS").forEach { tab ->
                         TextButton(onClick = { selectedTab = tab }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
                             colors = ButtonDefaults.textButtonColors(containerColor = if (selectedTab == tab) Color(0xFF0759D5) else Color.Transparent, contentColor = White)) {
                             Text(tab, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -151,6 +151,9 @@ class MainActivity : ComponentActivity() {
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 1.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) {
                         Text("♛ UPGRADE", fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
+                    TextButton(onClick = { status = "More workstation options" }, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                        Text("⋮", color = White, fontSize = 19.sp, fontWeight = FontWeight.Black)
                     }
                 }
 
@@ -247,10 +250,9 @@ class MainActivity : ComponentActivity() {
                 }
                 Row(Modifier.fillMaxWidth().weight(.30f).background(Color.Black), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("⚡ PROFESSIONAL DJ MIXING EXPERIENCE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                    Text("⚡ Fast & Smooth     ◆ Secure & Reliable     ★ Offline Ready", color = White, fontSize = 8.sp)
+                    Text("⚡ Fast & Smooth     ◆ Secure & Reliable     ★ Offline Ready  •  $status", color = White, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("DJAY DAN FULANI  ♛", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Black)
                 }
-                Text(status, color = Color.LightGray, fontSize = 8.sp, maxLines = 1)
             }
         }
     }
