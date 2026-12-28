@@ -9,6 +9,7 @@ An original Android-first, four-deck DJ workstation. The supplied reference imag
 ## Technology direction
 - Kotlin, Jetpack Compose, AndroidX
 - Android Storage Access Framework for user-selected media
+- Media3 ExoPlayer: four independent playback instances are now wired to deck load, play/pause, stop, and seek controls
 - Media3 / platform decoders as appropriate
 - Oboe or AAudio via Android NDK for a future low-latency audio engine
 - Room for the future offline library
@@ -17,7 +18,7 @@ An original Android-first, four-deck DJ workstation. The supplied reference imag
 ## Roadmap
 1. Android project foundation, branding, navigation, four-deck UI shell.
 2. Verify CI build and establish baseline APK artifact.
-3. Implement four independent audio playback channels and master output.
+3. Expand the initial four independent Media3 playback channels into a low-latency PCM audio engine and master output.
 4. Mixer, gain, EQ, filters, and crossfader.
 5. BPM analysis, beat grids, and bidirectional master-deck sync.
 6. Jog controls, loops, hot cues, and effects.
@@ -29,4 +30,4 @@ An original Android-first, four-deck DJ workstation. The supplied reference imag
 Open in Android Studio with JDK 17 and Android SDK 35. GitHub Actions builds a debug APK and uploads it as a workflow artifact.
 
 ## Truthful feature status
-The first UI shell is not an audio engine. Empty decks do not play audio, BPM is not yet analyzed, and mixer controls are not yet connected to DSP. Features will be implemented in staged commits and tested before being marked complete.
+The first real playback layer now uses four independent Media3 ExoPlayer instances. It supports selecting a local audio file for each deck, play/pause, stop, and seek. This is not yet a low-latency PCM mixer; BPM is not yet analyzed, and mixer controls are not yet connected to DSP. Features will be implemented in staged commits and tested before being marked complete.
